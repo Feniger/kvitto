@@ -456,6 +456,31 @@
             <label for="metaRepayTo" class="block text-xs font-medium text-[var(--muted)] mb-1">Ev. överskott återbetalas till</label>
             <input type="text" id="metaRepayTo" class="w-full px-3 py-2 text-sm" placeholder="Konto / Swish / märkning" />
           </div>
+
+          <!-- Gemini API-nyckel (sparas lokalt i webbläsaren) -->
+          <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label for="metaApiKey" class="block text-xs font-medium text-[var(--muted)]">
+                Gemini API-nyckel (valfri – sparas endast lokalt i din webbläsare)
+              </label>
+              <span id="apiKeyStatus" class="text-[11px] font-medium text-[var(--muted)]"></span>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <input type="password" id="metaApiKey" autocomplete="off"
+                placeholder="AIza..." class="w-full px-3 py-2 text-sm font-mono" />
+              <button type="button" id="btnToggleApiKey"
+                class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] whitespace-nowrap">
+                Visa
+              </button>
+              <button type="button" id="btnClearApiKey"
+                class="px-3 py-2 text-xs font-medium border border-[var(--line)] text-[var(--err-text)] hover:bg-[var(--err-bg)] whitespace-nowrap">
+                Rensa
+              </button>
+            </div>
+            <p class="text-[11px] text-[var(--muted)] mt-1">
+              Behövs om du kör appen externt (t.ex. via GitHub Pages). Nyckeln sparas i <code>localStorage</code> och skickas bara direkt till Google Gemini API när du läser av kvitton.
+            </p>
+          </div>
         </div>
 
         <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
@@ -502,6 +527,7 @@
     // =========================================================================
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
+    const API_KEY_STORAGE = 'palmer_gemini_api_key';
     const TOTAL_ROWS = 32;
 
     const KNOWN_VENDORS = [
@@ -605,7 +631,7 @@
       }
       const net = gross - vat;
       const petty = Number(prj.pettyCash) || 0;
-      const balance = petty - gross; // > 0 betala tillbaka till bolaget, < 0 få tillbaka
+      const balance = petty - gross;
       return { count, gross, vat, net, petty, balance };
     }
 
@@ -616,6 +642,26 @@
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
       window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // API-NYCKEL (LOCALSTORAGE)
+    // =========================================================================
+    function getStoredApiKey() {
+      try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function updateApiKeyStatus() {
+      const key = getStoredApiKey();
+      const el = document.getElementById('apiKeyStatus');
+      if (!el) return;
+      if (key) {
+        el.textContent = '✓ Sparad lokalt';
+        el.style.color = 'var(--ok-text)';
+      } else {
+        el.textContent = 'Ingen lokal nyckel angiven';
+        el.style.color = 'var(--muted)';
+      }
     }
 
     // =========================================================================
@@ -690,7 +736,6 @@
         };
       }
 
-      // Försök skala ner och konvertera bild till JPEG via canvas
       try {
         const img = await new Promise((resolve, reject) => {
           const i = new Image();
@@ -722,7 +767,6 @@
           size: file.size
         };
       } catch (e) {
-        // Fallback för t.ex. HEIC om webbläsaren inte kan rendera den i canvas
         let mime = file.type;
         if (!mime) {
           if (lower.endsWith('.heic')) mime = 'image/heic';
@@ -740,7 +784,7 @@
     }
 
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
-      const apiKey = '';
+      const apiKey = getStoredApiKey();
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
@@ -859,7 +903,6 @@ Returnera ENDAST giltig JSON.`;
       try {
         let parsed = await callGeminiVision(cached, usedVendors, false);
 
-        // Steg 2: extra omläsning om leverantör eller beskrivning saknas
         const missingCore = !parsed.vendor || !parsed.vendor.trim() || !parsed.desc || !parsed.desc.trim();
         if (missingCore) {
           row.status = 'Läser av (steg 2)...';
@@ -921,7 +964,6 @@ Returnera ENDAST giltig JSON.`;
       let added = 0;
 
       for (const file of files) {
-        // Dubblettregel på filnamn + storlek
         const exists = prj.rows.some(r =>
           r.fileName && r.fileName.toLowerCase() === file.name.toLowerCase() &&
           (r.fileSize === 0 || r.fileSize === file.size)
@@ -1043,7 +1085,6 @@ Returnera ENDAST giltig JSON.`;
         }
       });
 
-      // Numrerade bilagesidor för uppladdade bilder
       for (const r of activeRows) {
         const cached = fileDataCache.get(r.id);
         if (!cached || !cached.dataUrl || cached.mimeType === 'application/pdf') continue;
@@ -1118,7 +1159,6 @@ Returnera ENDAST giltig JSON.`;
       if (!prj) return;
       const s = stats(prj);
 
-      // Projektväljare
       const sel = document.getElementById('projectSelect');
       if (sel) {
         sel.innerHTML = state.projects.map(p =>
@@ -1126,7 +1166,6 @@ Returnera ENDAST giltig JSON.`;
         ).join('');
       }
 
-      // Flikar
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === state.activeTab;
         btn.classList.toggle('bg-[var(--accent)]', active);
@@ -1292,6 +1331,8 @@ Returnera ENDAST giltig JSON.`;
       syncVal('metaBudget', prj.budget || '');
       syncVal('metaBudgetBasis', prj.budgetBasis || 'gross');
       syncVal('metaRepayTo', prj.repayTo);
+      syncVal('metaApiKey', getStoredApiKey());
+      updateApiKeyStatus();
 
       const metaStatus = document.getElementById('metaBudgetStatus');
       if (budgetVal > 0) {
@@ -1309,13 +1350,11 @@ Returnera ENDAST giltig JSON.`;
     // EVENT LISTENERS
     // =========================================================================
     function bindEvents() {
-      // Tema
       document.getElementById('btnThemeToggle').addEventListener('click', () => {
         const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
         applyTheme(next);
       });
 
-      // Byt flik
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.activeTab = btn.dataset.tab;
@@ -1324,7 +1363,6 @@ Returnera ENDAST giltig JSON.`;
         });
       });
 
-      // Byt projekt
       document.getElementById('projectSelect').addEventListener('change', (e) => {
         state.activeProjectId = e.target.value;
         state.activeRowIndex = 0;
@@ -1332,7 +1370,6 @@ Returnera ENDAST giltig JSON.`;
         render();
       });
 
-      // Nytt projekt modal
       const modal = document.getElementById('newProjectModal');
       const input = document.getElementById('newProjectNameInput');
       document.getElementById('btnNewProject').addEventListener('click', () => {
@@ -1356,7 +1393,6 @@ Returnera ENDAST giltig JSON.`;
         showToast(`Projektet "${name}" skapat!`);
       });
 
-      // Status-flik
       document.getElementById('basisGross').addEventListener('click', () => {
         currentProject().budgetBasis = 'gross';
         saveState(); render();
@@ -1374,13 +1410,11 @@ Returnera ENDAST giltig JSON.`;
         saveState(); render();
       });
 
-      // Exporter
       document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
       document.getElementById('btnExportJson').addEventListener('click', exportJson);
       document.getElementById('btnExportPdfStatus').addEventListener('click', exportPdf);
       document.getElementById('btnLogPdf').addEventListener('click', exportPdf);
 
-      // Filuppladdning & kamera
       const dropZone = document.getElementById('dropZone');
       const fileInput = document.getElementById('fileInput');
       const cameraInput = document.getElementById('cameraInput');
@@ -1407,7 +1441,6 @@ Returnera ENDAST giltig JSON.`;
         e.target.value = '';
       });
 
-      // AI-avläsning (enskild & batch)
       document.getElementById('btnOcrSingle').addEventListener('click', async () => {
         await runOcrForRow(state.activeRowIndex);
       });
@@ -1447,7 +1480,6 @@ Returnera ENDAST giltig JSON.`;
         }
       });
 
-      // Lägg till manuellt
       document.getElementById('btnAddManual').addEventListener('click', () => {
         const prj = currentProject();
         const idx = prj.rows.findIndex(r => !rowHasData(r));
@@ -1460,7 +1492,6 @@ Returnera ENDAST giltig JSON.`;
         document.getElementById('fVendor').focus();
       });
 
-      // Rensa aktiv rad
       document.getElementById('btnClearActiveRow').addEventListener('click', () => {
         const prj = currentProject();
         const old = prj.rows[state.activeRowIndex];
@@ -1470,7 +1501,6 @@ Returnera ENDAST giltig JSON.`;
         showToast(`Rad ${state.activeRowIndex + 1} rensad.`);
       });
 
-      // Granskningsfält
       const bindField = (id, key, isNum = false) => {
         document.getElementById(id).addEventListener('input', (e) => {
           const prj = currentProject();
@@ -1504,7 +1534,6 @@ Returnera ENDAST giltig JSON.`;
         saveState(); render();
       });
 
-      // Klick i listor (välja / redigera / ta bort)
       document.addEventListener('click', (e) => {
         const delBtn = e.target.closest('[data-delete-row]');
         if (delBtn) {
@@ -1534,7 +1563,6 @@ Returnera ENDAST giltig JSON.`;
         }
       });
 
-      // Projektuppgifter
       const bindMeta = (id, key, isNum = false) => {
         document.getElementById(id).addEventListener('input', (e) => {
           currentProject()[key] = isNum ? roundInt(e.target.value) : e.target.value;
@@ -1550,6 +1578,30 @@ Returnera ENDAST giltig JSON.`;
       bindMeta('metaBudget', 'budget', true);
       bindMeta('metaBudgetBasis', 'budgetBasis');
       bindMeta('metaRepayTo', 'repayTo');
+
+      // API-nyckel hantering
+      const apiInput = document.getElementById('metaApiKey');
+      apiInput.addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        try {
+          if (val) localStorage.setItem(API_KEY_STORAGE, val);
+          else localStorage.removeItem(API_KEY_STORAGE);
+        } catch (err) {}
+        updateApiKeyStatus();
+      });
+
+      document.getElementById('btnToggleApiKey').addEventListener('click', (e) => {
+        const isHidden = apiInput.type === 'password';
+        apiInput.type = isHidden ? 'text' : 'password';
+        e.target.textContent = isHidden ? 'Dölj' : 'Visa';
+      });
+
+      document.getElementById('btnClearApiKey').addEventListener('click', () => {
+        apiInput.value = '';
+        try { localStorage.removeItem(API_KEY_STORAGE); } catch (err) {}
+        updateApiKeyStatus();
+        showToast('API-nyckel borttagen från webbläsaren.');
+      });
 
       document.getElementById('btnSaveProject').addEventListener('click', () => {
         saveState();
@@ -1585,7 +1637,6 @@ Returnera ENDAST giltig JSON.`;
       });
     }
 
-    // Starta appen
     applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
     loadState();
     bindEvents();
