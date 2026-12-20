@@ -8,6 +8,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -474,6 +475,10 @@
             <div class="flex flex-wrap sm:flex-nowrap gap-2">
               <input type="password" id="metaApiKey" autocomplete="off"
                 placeholder="AIza..." class="w-full px-3 py-2 text-sm font-mono" />
+              <button type="button" id="btnTestApiKey"
+                class="px-3 py-2 text-xs font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white whitespace-nowrap">
+                Testa nyckel
+              </button>
               <button type="button" id="btnToggleApiKey"
                 class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] whitespace-nowrap">
                 Visa
@@ -483,8 +488,9 @@
                 Rensa
               </button>
             </div>
+            <div id="apiKeyTestResult" class="text-[11px] font-medium mt-1 min-h-[1rem]"></div>
             <p class="text-[11px] text-[var(--muted)] mt-1">
-              Behövs om du kör appen externt (t.ex. via GitHub Pages). Nyckeln sparas i <code>localStorage</code> och skickas bara direkt till Google Gemini API när du läser av kvitton.
+              Om Gemini API-nyckel saknas eller nekas använder appen automatiskt inbyggd <strong>Tesseract OCR</strong> (svenska) direkt i webbläsaren som backup.
             </p>
           </div>
 
@@ -549,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v1.5 · 2026-12-20';
+    const APP_VERSION = 'v1.7 · 2026-12-20';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -880,9 +886,48 @@
       return trimmed;
     }
 
+    let cachedAvailableModels = null;
+
+    async function getCandidateModels(apiKey) {
+      if (cachedAvailableModels && cachedAvailableModels.length) return cachedAvailableModels;
+      const defaults = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+        if (res.ok) {
+          const data = await res.json();
+          const usable = (data.models || [])
+            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+            .map(m => (m.name || '').replace(/^models\//, ''))
+            .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('imagen'));
+
+          // Prioritera flash-modeller som stödjer vision
+          usable.sort((a, b) => {
+            const score = (n) => {
+              if (n === 'gemini-2.5-flash') return 0;
+              if (n === 'gemini-2.0-flash') return 1;
+              if (n.includes('flash') && !n.includes('lite')) return 2;
+              if (n.includes('flash')) return 3;
+              if (n.includes('pro')) return 4;
+              return 5;
+            };
+            return score(a) - score(b);
+          });
+
+          if (usable.length) {
+            cachedAvailableModels = usable;
+            console.log('Tillgängliga Gemini-modeller:', usable);
+            return usable;
+          }
+        }
+      } catch (e) {
+        console.warn('Kunde inte hämta modellista från Gemini:', e);
+      }
+      return defaults;
+    }
+
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      const models = await getCandidateModels(apiKey);
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
@@ -974,6 +1019,62 @@ Svara ENDAST med ett rent JSON-objekt:
       return parsed;
     }
 
+    // Lokal OCR-fallback (Tesseract.js) – kräver ingen API-nyckel
+    async function runTesseractOcr(cached, knownVendorsList) {
+      if (!window.Tesseract) {
+        throw new Error('Tesseract.js är inte laddad.');
+      }
+      if (cached.mimeType === 'application/pdf') {
+        throw new Error('Tesseract kan bara läsa bildfiler, inte PDF.');
+      }
+      const res = await window.Tesseract.recognize(cached.dataUrl, 'swe+eng');
+      const text = res?.data?.text || '';
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      // Försök matcha mot kända leverantörer i registret
+      let vendor = '';
+      const lowerText = text.toLowerCase();
+      for (const v of knownVendorsList) {
+        if (v.length >= 2 && lowerText.includes(v.toLowerCase())) {
+          vendor = v;
+          break;
+        }
+      }
+      if (!vendor && lines.length > 0) {
+        vendor = cleanVendorString(lines[0].slice(0, 40));
+      }
+
+      // Hitta datum (YYYY-MM-DD eller DD/MM/YYYY)
+      let date = '';
+      const isoDate = text.match(/\b(20\d{2})[-/.](\d{2})[-/.](\d{2})\b/);
+      if (isoDate) {
+        date = `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
+      }
+
+      // Hitta trolig totalsumma (leta efter Totalt/Summa/Att betala)
+      let gross = 0;
+      const totalMatch = text.match(/(?:totalt?|summa|att betala|total)[^\d\n]{0,15}(\d{1,6}[.,]\d{2})/i);
+      if (totalMatch) {
+        gross = parseFloat(totalMatch[1].replace(',', '.'));
+      } else {
+        const amounts = (text.match(/\b\d{1,5}[.,]\d{2}\b/g) || [])
+          .map(s => parseFloat(s.replace(',', '.')))
+          .filter(n => Number.isFinite(n) && n > 0 && n < 100000);
+        if (amounts.length) gross = Math.max(...amounts);
+      }
+
+      const vat = gross > 0 ? Math.round(gross * 0.2) : 0;
+      return {
+        vendor,
+        desc: 'Kostym (lokal OCR – kontrollera)',
+        gross: roundInt(gross),
+        vat,
+        currency: 'SEK',
+        date,
+        receiptId: ''
+      };
+    }
+
     function isDuplicateRow(prj, rowIndex, candidate) {
       for (let i = 0; i < prj.rows.length; i++) {
         if (i === rowIndex) continue;
@@ -1013,25 +1114,45 @@ Svara ENDAST med ett rent JSON-objekt:
       render();
 
       try {
-        let parsed = await callGeminiVision(cached, usedVendors, false);
+        let parsed = null;
+        let usedFallback = false;
+        const apiKey = getStoredApiKey();
 
-        const missingCore = !parsed.vendor || !parsed.desc || !parsed.desc.trim() || !(Number(parsed.gross) !== 0);
-        if (missingCore) {
-          row.status = 'Läser av (steg 2)...';
-          render();
-          const retry = await callGeminiVision(cached, usedVendors, true);
-          parsed = {
-            vendor: retry.vendor || parsed.vendor || '',
-            desc: (retry.desc && retry.desc.trim()) || (parsed.desc && parsed.desc.trim()) || '',
-            gross: (Number(retry.gross) !== 0 && !Number.isNaN(Number(retry.gross))) ? Number(retry.gross) : Number(parsed.gross) || 0,
-            vat: (Number(retry.vat) !== 0 && !Number.isNaN(Number(retry.vat))) ? Number(retry.vat) : Number(parsed.vat) || 0,
-            currency: retry.currency || parsed.currency || 'SEK',
-            date: retry.date || parsed.date || '',
-            receiptId: retry.receiptId || parsed.receiptId || ''
-          };
-          row.status = 'Avläst (omläsning) · granska';
+        if (apiKey) {
+          try {
+            parsed = await callGeminiVision(cached, usedVendors, false);
+            const missingCore = !parsed.vendor || !parsed.desc || !parsed.desc.trim() || !(Number(parsed.gross) !== 0);
+            if (missingCore) {
+              row.status = 'Läser av (steg 2)...';
+              render();
+              const retry = await callGeminiVision(cached, usedVendors, true);
+              parsed = {
+                vendor: retry.vendor || parsed.vendor || '',
+                desc: (retry.desc && retry.desc.trim()) || (parsed.desc && parsed.desc.trim()) || '',
+                gross: (Number(retry.gross) !== 0 && !Number.isNaN(Number(retry.gross))) ? Number(retry.gross) : Number(parsed.gross) || 0,
+                vat: (Number(retry.vat) !== 0 && !Number.isNaN(Number(retry.vat))) ? Number(retry.vat) : Number(parsed.vat) || 0,
+                currency: retry.currency || parsed.currency || 'SEK',
+                date: retry.date || parsed.date || '',
+                receiptId: retry.receiptId || parsed.receiptId || ''
+              };
+              row.status = 'Avläst (omläsning) · granska';
+            } else {
+              row.status = 'Avläst · granska';
+            }
+          } catch (geminiErr) {
+            console.warn('Gemini misslyckades, byter till lokal Tesseract OCR:', geminiErr);
+            row.status = 'Lokal OCR (backup)...';
+            render();
+            parsed = await runTesseractOcr(cached, usedVendors);
+            usedFallback = true;
+            row.status = 'Avläst (OCR) · granska';
+          }
         } else {
-          row.status = 'Avläst · granska';
+          row.status = 'Lokal OCR...';
+          render();
+          parsed = await runTesseractOcr(cached, usedVendors);
+          usedFallback = true;
+          row.status = 'Avläst (OCR) · granska';
         }
 
         const cand = {
@@ -1064,6 +1185,9 @@ Svara ENDAST med ett rent JSON-objekt:
 
         saveState();
         render();
+        if (usedFallback) {
+          showToast('Använde lokal Tesseract OCR som backup – kontrollera siffrorna.');
+        }
       } catch (err) {
         row.status = 'Kunde inte läsas av';
         render();
@@ -1485,6 +1609,11 @@ Svara ENDAST med ett rent JSON-objekt:
     // =========================================================================
     // EVENT LISTENERS
     // =========================================================================
+    window.addEventListener('unhandledrejection', (e) => {
+      console.warn('Unhandled promise rejection caught:', e.reason);
+      e.preventDefault();
+    });
+
     function bindEvents() {
       document.getElementById('btnThemeToggle').addEventListener('click', () => {
         const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
@@ -1562,7 +1691,29 @@ Svara ENDAST med ett rent JSON-objekt:
         e.preventDefault();
         dropZone.classList.remove('border-[var(--accent)]');
         const files = Array.from(e.dataTransfer.files || []);
-        if (files.length) await addFiles(files);
+        if (files.length) {
+          try { await addFiles(files); } catch (err) { console.error(err); }
+        }
+      });
+      fileInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) {
+          try { await addFiles(files); } catch (err) { console.error(err); }
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btnTakePhoto').addEventListener('click', () => cameraInput.click());
+      cameraInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) {
+          try { await addFiles(files); } catch (err) { console.error(err); }
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btnOcrSingle').addEventListener('click', async () => {
+        try { await runOcrForRow(state.activeRowIndex); } catch (err) { console.error(err); }
       });
       fileInput.addEventListener('change', async (e) => {
         const files = Array.from(e.target.files || []);
@@ -1755,6 +1906,7 @@ Svara ENDAST med ett rent JSON-objekt:
       const apiInput = document.getElementById('metaApiKey');
       apiInput.addEventListener('input', (e) => {
         const val = e.target.value.trim();
+        cachedAvailableModels = null;
         try {
           if (val) localStorage.setItem(API_KEY_STORAGE, val);
           else localStorage.removeItem(API_KEY_STORAGE);
@@ -1768,9 +1920,42 @@ Svara ENDAST med ett rent JSON-objekt:
         e.target.textContent = isHidden ? 'Dölj' : 'Visa';
       });
 
+      document.getElementById('btnTestApiKey').addEventListener('click', async () => {
+        const out = document.getElementById('apiKeyTestResult');
+        const key = getStoredApiKey();
+        if (!key) {
+          out.textContent = '✕ Ange en API-nyckel först (annars används lokal Tesseract OCR automatiskt).';
+          out.style.color = 'var(--warn-text)';
+          return;
+        }
+        out.textContent = 'Testar nyckel mot Google Gemini API...';
+        out.style.color = 'var(--muted)';
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+          if (!res.ok) {
+            out.textContent = `✕ Nekad (HTTP ${res.status}). Kontrollera nyckeln i Google AI Studio (börjar med AIza...).`;
+            out.style.color = 'var(--err-text)';
+            return;
+          }
+          const data = await res.json();
+          const usable = (data.models || [])
+            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+            .map(m => (m.name || '').replace(/^models\//, ''));
+          const first = usable.find(n => n.includes('flash')) || usable[0] || 'okänd';
+          cachedAvailableModels = null;
+          out.textContent = `✓ Fungerar! Hittade ${usable.length} modeller (bästa: ${first}).`;
+          out.style.color = 'var(--ok-text)';
+        } catch (err) {
+          out.textContent = `✕ Nätverksfel: ${err.message}`;
+          out.style.color = 'var(--err-text)';
+        }
+      });
+
       document.getElementById('btnClearApiKey').addEventListener('click', () => {
         apiInput.value = '';
+        cachedAvailableModels = null;
         try { localStorage.removeItem(API_KEY_STORAGE); } catch (err) {}
+        document.getElementById('apiKeyTestResult').textContent = '';
         updateApiKeyStatus();
         showToast('API-nyckel borttagen från webbläsaren.');
       });
