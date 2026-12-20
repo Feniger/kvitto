@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v1.8 · 2026-12-20';
+    const APP_VERSION = 'v1.9 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -966,33 +966,65 @@ Svara ENDAST med ett rent JSON-objekt:
 
       let res = null;
       let lastErr = null;
-      for (const model of models) {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
-        try {
-          res = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal: controller.signal
-          });
-        } catch (err) {
-          clearTimeout(timeoutId);
-          if (err && err.name === 'AbortError') {
-            lastErr = new Error('Timeout (30s)');
+      const isVertexKey = apiKey.startsWith('AQ.');
+
+      if (isVertexKey) {
+        const vertexModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+        for (const model of vertexModels) {
+          const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${apiKey}`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 30000);
+          try {
+            res = await fetch(vertexUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: controller.signal
+            });
+          } catch (err) {
+            clearTimeout(timeoutId);
+            lastErr = err;
             continue;
           }
-          throw err;
+          clearTimeout(timeoutId);
+          if (res.ok) break;
+          if (res.status === 404) {
+            lastErr = new Error(`HTTP 404 (${model})`);
+            continue;
+          }
+          break;
         }
-        clearTimeout(timeoutId);
+      }
 
-        if (res.status === 404) {
-          console.warn(`Modell ${model} gav 404, provar nästa...`);
-          lastErr = new Error(`HTTP 404 (${model})`);
-          continue;
+      if (!res || (!res.ok && res.status === 404)) {
+        for (const model of models) {
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 30000);
+          try {
+            res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: controller.signal
+            });
+          } catch (err) {
+            clearTimeout(timeoutId);
+            if (err && err.name === 'AbortError') {
+              lastErr = new Error('Timeout (30s)');
+              continue;
+            }
+            throw err;
+          }
+          clearTimeout(timeoutId);
+
+          if (res.status === 404) {
+            console.warn(`Modell ${model} gav 404, provar nästa...`);
+            lastErr = new Error(`HTTP 404 (${model})`);
+            continue;
+          }
+          break;
         }
-        break;
       }
 
       if (!res) throw (lastErr || new Error('Ingen modell svarade'));
@@ -1912,12 +1944,27 @@ Svara ENDAST med ett rent JSON-objekt:
           out.style.color = 'var(--warn-text)';
           return;
         }
-        out.textContent = 'Testar nyckel mot Google Gemini API...';
+        out.textContent = 'Testar nyckel mot Google Gemini / Vertex AI...';
         out.style.color = 'var(--muted)';
         try {
+          if (key.startsWith('AQ.')) {
+            const vRes = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${key}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Svara OK' }] }] })
+            });
+            if (vRes.ok) {
+              out.textContent = '✓ Fungerar via Vertex AI (gemini-2.5-flash)!';
+              out.style.color = 'var(--ok-text)';
+              return;
+            }
+            const errBody = await vRes.text().catch(() => '');
+            console.warn('Vertex AI test svar:', vRes.status, errBody);
+          }
+
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
           if (!res.ok) {
-            out.textContent = `✕ Nekad (HTTP ${res.status}). Kontrollera nyckeln i Google AI Studio (börjar med AIza...).`;
+            out.textContent = `✕ Nekad (HTTP ${res.status}). Om du använder AQ.-nyckel måste den vara aktiverad för Vertex AI / Gemini API.`;
             out.style.color = 'var(--err-text)';
             return;
           }
