@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="sv" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PALMÉR – Kvittoredovisning</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --ok-line: #10b981;
+      --warn-bg: #fffbeb;
+      --warn-text: #b45309;
+      --err-bg: #fef2f2;
+      --err-text: #b91c1c;
+      --err-line: #ef4444;
+    }
+
+    html.dark {
+      --bg: #0b0f14;
+      --surface: #111722;
+      --surface-2: #161f2e;
+      --text: #e5eaf2;
+      --muted: #93a1b5;
+      --line: #283548;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok-bg: #0b2920;
+      --ok-text: #6ee7b7;
+      --ok-line: #10b981;
+      --warn-bg: #2a1f0b;
+      --warn-text: #fcd34d;
+      --err-bg: #2d1216;
+      --err-text: #fca5a5;
+      --err-line: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Huvudbehållare -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- Övre sidhuvud -->
+    <header class="bg-[var(--surface)] border border-[var(--line)] mb-4">
+      <div class="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Tydlig projektväljare / dropdown-knapp -->
+          <div class="relative flex items-center border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
+            <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none hidden sm:inline">
+              Byt projekt
+            </span>
+            <div class="relative flex items-center">
+              <select id="projectSelect" title="Byt projekt"
+                class="appearance-none bg-transparent border-none text-base sm:text-lg font-bold tracking-tight text-[var(--text)] pl-3 pr-9 py-1.5 cursor-pointer focus:outline-none min-w-[140px]">
+              </select>
+              <svg class="pointer-events-none absolute right-2.5 w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="square" stroke-linejoin="miter" d="M6 9l6 6 6-6" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <span id="saveIndicator" class="text-xs text-[var(--muted)] hidden sm:inline"></span>
+          <button type="button" id="btnThemeToggle"
+            class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-[var(--text)]">
+            Ljust läge
+          </button>
+          <button type="button" id="btnNewProject"
+            class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
+            + Nytt projekt
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigationsflikar -->
+      <nav class="flex overflow-x-auto no-print">
+        <button type="button" data-tab="status"
+          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
+          Status
+        </button>
+        <button type="button" data-tab="receipts"
+          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] flex items-center gap-2 text-[var(--muted)] hover:text-[var(--text)]">
+          <span>Kvitton</span>
+          <span id="tabReceiptCount" class="px-1.5 py-0.5 text-xs font-semibold bg-[var(--surface-2)] border border-[var(--line)] tabular-nums">0</span>
+        </button>
+        <button type="button" data-tab="project"
+          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
+          Projekt
+        </button>
+      </nav>
+    </header>
+
+    <!-- FLIK: STATUS -->
+    <section id="tab-status" class="tab-panel hidden space-y-4">
+      <!-- Projektbudget (Full bredd, tydlig hierarki) -->
+      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <h2 class="text-lg font-semibold">Projektbudget</h2>
+          <div class="inline-flex border border-[var(--line)]">
+            <button type="button" id="basisGross" class="px-3 py-1.5 text-xs font-medium">Inkl. moms</button>
+            <button type="button" id="basisNet" class="px-3 py-1.5 text-xs font-medium border-l border-[var(--line)]">Exkl. moms</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+          <!-- 1. KVAR AV BUDGET -->
+          <div id="budgetRemainCard" class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
+            <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Kvar av budget</div>
+            <div id="budgetRemainVal" class="text-3xl font-bold tabular-nums">0 kr</div>
+            <div id="budgetRemainSub" class="text-xs mt-1 text-[var(--muted)]">–</div>
+          </div>
+
+          <!-- 2. FÖRBRUKAT -->
+          <div class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
+            <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Förbrukat</div>
+            <div id="budgetSpentVal" class="text-3xl font-bold tabular-nums">0 kr</div>
+            <div id="budgetSpentSub" class="text-xs mt-1 text-[var(--muted)]">Av totalbudget</div>
+          </div>
+
+          <!-- 3. TOTALBUDGET -->
+          <div class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
+            <label for="statusBudgetInput" class="block text-xs uppercase tracking-wider text-[var(--muted)] mb-2">Totalbudget (SEK)</label>
+            <input type="number" id="statusBudgetInput" step="1" min="0"
+              class="w-full px-3 py-2 text-2xl font-bold tabular-nums" placeholder="0" />
+          </div>
+        </div>
+
+        <!-- Förloppsstapel -->
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span id="budgetBarLeft" class="font-medium text-[var(--muted)]">0 kr kvar</span>
+          <span id="budgetBarRight" class="text-[var(--muted)]">0% förbrukat</span>
+        </div>
+        <div class="w-full h-3 bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
+          <div id="budgetBarFill" class="h-full transition-all duration-300" style="width: 0%; background: var(--ok-line);"></div>
+        </div>
+      </div>
+
+      <!-- Avstämning (Under Projektbudget, större och tydligare) -->
+      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
+        <h2 class="text-lg font-semibold mb-4">Avstämning</h2>
+        <div class="space-y-3 text-base">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+            <label for="statusPettyInput" class="text-[var(--muted)]">Handkassa (SEK)</label>
+            <input type="number" id="statusPettyInput" step="1" min="0"
+              class="w-44 px-3 py-1.5 text-right text-lg font-semibold tabular-nums" placeholder="0" />
+          </div>
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+            <span class="text-[var(--muted)]">Redovisade kvitton (ink. moms)</span>
+            <span id="recGrossVal" class="text-lg font-semibold tabular-nums">0 kr</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="recBalanceLabel" class="font-semibold text-lg">Att betala / få tillbaka</span>
+            <span id="recBalanceVal" class="text-2xl font-bold tabular-nums">0 kr</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exportknappar -->
+      <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-wrap items-center gap-3 no-print">
+        <button type="button" id="btnExportCsv"
+          class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
+          Exportera CSV
+        </button>
+        <button type="button" id="btnExportJson"
+          class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
+          Spara JSON
+        </button>
+        <button type="button" id="btnExportPdfStatus"
+          class="ml-auto px-5 py-2.5 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
+          Skriv ut / PDF
+        </button>
+      </div>
+    </section>
+
+    <!-- FLIK: KVITTON -->
+    <section id="tab-receipts" class="tab-panel space-y-4">
+      <!-- KPI-kort (Inga decimaler) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
+          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Kvitton</div>
+          <div id="kpiCount" class="text-2xl sm:text-3xl font-bold tabular-nums">0</div>
+        </div>
+        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
+          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Inkl. moms</div>
+          <div id="kpiGross" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
+        </div>
+        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
+          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Moms</div>
+          <div id="kpiVat" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
+        </div>
+        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
+          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Exkl. moms</div>
+          <div id="kpiNet" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
+        </div>
+      </div>
+
+      <!-- Arbetsyta: Underlag + Granskning -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Vänster: Underlag -->
+        <aside class="lg:col-span-4 bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-3">
+          <h2 class="text-base font-semibold">Underlag</h2>
+
+          <!-- Dra-och-släpp / Välj filer -->
+          <div id="dropZone"
+            class="border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-5 text-center cursor-pointer hover:border-[var(--accent)] transition-colors">
+            <div class="text-[var(--accent)] text-xl mb-1">↑</div>
+            <div class="text-sm font-medium">Välj eller dra hit filer</div>
+            <div class="text-xs text-[var(--muted)] mt-0.5">PDF, JPG, PNG, WEBP, HEIC</div>
+          </div>
+
+          <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,image/*,application/pdf" multiple class="hidden" />
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" id="btnTakePhoto"
+              class="w-full py-2.5 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">
+              Ta foto
+            </button>
+            <button type="button" id="btnOcrSingle"
+              class="w-full py-2.5 px-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium">
+              Läs av kvitto
+            </button>
+            <button type="button" id="btnOcrBatch"
+              class="w-full py-2.5 px-3 border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-sm font-medium">
+              Läs av alla uppladdade
+            </button>
+            <button type="button" id="btnAddManual"
+              class="w-full py-2 px-3 border border-[var(--line)] bg-transparent hover:bg-[var(--surface-2)] text-sm font-medium">
+              + Lägg till manuellt
+            </button>
+          </div>
+          <div id="batchProgress" class="hidden text-xs text-[var(--muted)]"></div>
+
+          <!-- Lista över uppladdade underlag -->
+          <div id="fileList" class="mt-1 space-y-2 max-h-72 overflow-y-auto"></div>
+        </aside>
+
+        <!-- Höger: Granskning -->
+        <div class="lg:col-span-8 bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-base font-semibold">Granskning</h2>
+              <span id="reviewRowLabel" class="text-xs text-[var(--muted)] tabular-nums">Rad 1 / 32</span>
+            </div>
+
+            <!-- Filrubrik -->
+            <div class="flex items-center justify-between px-3 py-2 bg-[var(--surface-2)] border border-[var(--line)] mb-4">
+              <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate">Ingen fil vald</span>
+              <button type="button" id="btnClearActiveRow" title="Rensa rad"
+                class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-2">✕</button>
+            </div>
+
+            <!-- Fält -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+              <div>
+                <label for="fVendor" class="block text-xs font-medium text-[var(--muted)] mb-1">Leverantör</label>
+                <input type="text" id="fVendor" placeholder="t.ex. H&M, COS, Zara" class="w-full px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="fDesc" class="block text-xs font-medium text-[var(--muted)] mb-1">Beskrivning</label>
+                <input type="text" id="fDesc" placeholder="Beskrivning (annars Kostym)" class="w-full px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="fAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Konto</label>
+                <input type="text" id="fAccount" placeholder="Valfritt" class="w-full px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+              <div>
+                <label for="fGross" class="block text-xs font-medium text-[var(--muted)] mb-1">Belopp inkl. moms</label>
+                <input type="number" id="fGross" step="1" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="fVat" class="text-xs font-medium text-[var(--muted)]">Moms</label>
+                  <select id="fVatRate" class="text-xs px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--line)]">
+                    <option value="25">25%</option>
+                    <option value="12">12%</option>
+                    <option value="6">6%</option>
+                    <option value="0">0%</option>
+                    <option value="manual">Manuell</option>
+                  </select>
+                </div>
+                <input type="number" id="fVat" step="1" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums" />
+              </div>
+              <div>
+                <div class="text-xs font-medium text-[var(--muted)] mb-1">Exkl. moms</div>
+                <div id="fNetDisplay" class="w-full px-3 py-2 text-sm font-semibold tabular-nums text-right bg-[var(--surface-2)] border border-[var(--line)]">0 kr</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+              <div>
+                <label for="fCurrency" class="block text-xs font-medium text-[var(--muted)] mb-1">Valuta</label>
+                <select id="fCurrency" class="w-full px-3 py-2 text-sm">
+                  <option value="SEK">SEK</option>
+                  <option value="EUR">EUR</option>
+                  <option value="USD">USD</option>
+                  <option value="GBP">GBP</option>
+                  <option value="DKK">DKK</option>
+                  <option value="NOK">NOK</option>
+                </select>
+              </div>
+              <div>
+                <label for="fDate" class="block text-xs font-medium text-[var(--muted)] mb-1">Datum</label>
+                <input type="date" id="fDate" class="w-full px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label for="fReceiptId" class="block text-xs font-medium text-[var(--muted)] mb-1">Kvitto-ID</label>
+                <input type="text" id="fReceiptId" placeholder="Valfritt" class="w-full px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <div id="reviewWarning" class="text-xs text-[var(--warn-text)] min-h-[1rem]"></div>
+          </div>
+
+          <!-- Samlings-PDF -->
+          <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-semibold">Samlings-PDF</div>
+              <div id="pdfStatusText" class="text-xs text-[var(--muted)]">Redo att exportera sammanställning med bilagor</div>
+            </div>
+            <button type="button" id="btnLogPdf"
+              class="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium">
+              Exportera samlings-PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kvittolista (1–32) -->
+      <div class="bg-[var(--surface)] border border-[var(--line)] overflow-x-auto">
+        <table class="w-full text-sm border-collapse min-w-[720px]">
+          <thead>
+            <tr class="bg-[var(--surface-2)] border-b border-[var(--line)] text-xs uppercase tracking-wider text-[var(--muted)] text-left">
+              <th class="py-2.5 px-3 w-10">#</th>
+              <th class="py-2.5 px-3">Leverantör</th>
+              <th class="py-2.5 px-3">Beskrivning</th>
+              <th class="py-2.5 px-3 w-24">Konto</th>
+              <th class="py-2.5 px-3 text-right w-28">Ink. moms</th>
+              <th class="py-2.5 px-3 text-right w-24">Moms</th>
+              <th class="py-2.5 px-3 text-right w-28">Exkl. moms</th>
+              <th class="py-2.5 px-3 w-28">Status</th>
+              <th class="py-2.5 px-3 text-right w-28">Åtgärd</th>
+            </tr>
+          </thead>
+          <tbody id="receiptsTableBody" class="divide-y divide-[var(--line)]"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FLIK: PROJEKT -->
+    <section id="tab-project" class="tab-panel hidden">
+      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
+        <h2 class="text-lg font-semibold mb-5">Projektuppgifter</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label for="metaProject" class="block text-xs font-medium text-[var(--muted)] mb-1">Projekt</label>
+            <input type="text" id="metaProject" class="w-full px-3 py-2 text-sm" placeholder="Projektnamn" />
+          </div>
+          <div>
+            <label for="metaName" class="block text-xs font-medium text-[var(--muted)] mb-1">Namn</label>
+            <input type="text" id="metaName" class="w-full px-3 py-2 text-sm" placeholder="Ditt namn" />
+          </div>
+          <div>
+            <label for="metaPeriod" class="block text-xs font-medium text-[var(--muted)] mb-1">Period</label>
+            <input type="text" id="metaPeriod" class="w-full px-3 py-2 text-sm" placeholder="t.ex. Dec 2026" />
+          </div>
+
+          <div>
+            <label for="metaBank" class="block text-xs font-medium text-[var(--muted)] mb-1">Bank</label>
+            <input type="text" id="metaBank" class="w-full px-3 py-2 text-sm" placeholder="t.ex. SEB" />
+          </div>
+          <div>
+            <label for="metaAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Clearing & konto</label>
+            <input type="text" id="metaAccount" class="w-full px-3 py-2 text-sm" placeholder="XXXX-XXXXXXX" />
+          </div>
+          <div>
+            <label for="metaPetty" class="block text-xs font-medium text-[var(--muted)] mb-1">Handkassa (SEK)</label>
+            <input type="number" id="metaPetty" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
+          </div>
+
+          <div>
+            <label for="metaBudget" class="block text-xs font-medium text-[var(--muted)] mb-1">Totalbudget (SEK)</label>
+            <input type="number" id="metaBudget" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
+          </div>
+          <div>
+            <label for="metaBudgetBasis" class="block text-xs font-medium text-[var(--muted)] mb-1">Budget beräknas</label>
+            <select id="metaBudgetBasis" class="w-full px-3 py-2 text-sm">
+              <option value="gross">Inkl. moms</option>
+              <option value="net">Exkl. moms</option>
+            </select>
+          </div>
+          <div>
+            <div class="text-xs font-medium text-[var(--muted)] mb-1">Budgetstatus</div>
+            <div id="metaBudgetStatus" class="w-full px-3 py-2 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)]">–</div>
+          </div>
+
+          <div class="md:col-span-3">
+            <label for="metaRepayTo" class="block text-xs font-medium text-[var(--muted)] mb-1">Ev. överskott återbetalas till</label>
+            <input type="text" id="metaRepayTo" class="w-full px-3 py-2 text-sm" placeholder="Konto / Swish / märkning" />
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+          <div id="projectSaveStatus" class="text-xs font-medium text-[var(--ok-text)]"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnResetReceipts"
+              class="px-4 py-2 text-sm border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
+              Återställ kvitton
+            </button>
+            <button type="button" id="btnDeleteProject"
+              class="px-4 py-2 text-sm border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)]">
+              Radera projekt
+            </button>
+            <button type="button" id="btnSaveProject"
+              class="px-5 py-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
+              Spara projekt
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Toast-notis -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-3 text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-lg no-print"></div>
+
+  <!-- Modal för nytt projekt -->
+  <div id="newProjectModal" class="fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-[var(--surface)] border border-[var(--line)] w-full max-w-md p-5">
+      <h3 class="text-lg font-semibold mb-3">Nytt projekt</h3>
+      <label for="newProjectNameInput" class="block text-xs font-medium text-[var(--muted)] mb-1">Projektnamn</label>
+      <input type="text" id="newProjectNameInput" placeholder="t.ex. Kampanj VT27" class="w-full px-3 py-2 text-sm mb-4" />
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btnCancelNewProject" class="px-4 py-2 text-sm border border-[var(--line)] bg-[var(--surface-2)]">Avbryt</button>
+        <button type="button" id="btnConfirmNewProject" class="px-4 py-2 text-sm font-medium bg-[var(--accent)] text-white">Skapa projekt</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONSTANTER & STATE
+    // =========================================================================
+    const STORAGE_KEY = 'palmer_receipt_app_v3';
+    const THEME_KEY = 'palmer_theme_v1';
+    const TOTAL_ROWS = 32;
+
+    const KNOWN_VENDORS = [
+      'H&M', 'COS', 'Zara', 'Arket', 'Weekday', 'Monki', '& Other Stories',
+      'Åhléns', 'Massimo Dutti', 'Uniqlo', 'Mango', 'NK', 'ICA', 'Coop',
+      'Hemköp', 'Willys', 'Systembolaget', 'Pressbyrån', '7-Eleven',
+      'SL', 'Uber', 'Bolt', 'Taxi Stockholm', 'Espresso House'
+    ];
+
+    // Uppladdade bild-/PDF-data för aktuell session (row.id -> { dataUrl, mimeType, fileName, size })
+    const fileDataCache = new Map();
+
+    let state = {
+      activeProjectId: null,
+      activeTab: 'receipts',
+      activeRowIndex: 0,
+      projects: []
+    };
+
+    function createEmptyRow(num) {
+      return {
+        id: 'r_' + Math.random().toString(36).slice(2, 10) + '_' + num,
+        num,
+        vendor: '',
+        desc: '',
+        account: '',
+        gross: '',
+        vat: '',
+        vatRate: '25',
+        currency: 'SEK',
+        date: '',
+        receiptId: '',
+        fileName: '',
+        fileSize: 0,
+        status: '',
+        duplicate: false
+      };
+    }
+
+    function createProject(name = 'Nytt projekt') {
+      return {
+        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        project: name,
+        name: '',
+        period: '',
+        bank: '',
+        bankAccount: '',
+        pettyCash: 0,
+        budget: 0,
+        budgetBasis: 'gross',
+        repayTo: '',
+        rows: Array.from({ length: TOTAL_ROWS }, (_, i) => createEmptyRow(i + 1)),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    function currentProject() {
+      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    }
+
+    // =========================================================================
+    // FORMATERING (INGA DECIMALER)
+    // =========================================================================
+    function roundInt(val) {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.round(n) : 0;
+    }
+
+    function fmtKr(val) {
+      return roundInt(val).toLocaleString('sv-SE', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }) + ' kr';
+    }
+
+    function fmtNum(val) {
+      return roundInt(val).toLocaleString('sv-SE', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      });
+    }
+
+    function rowHasData(r) {
+      return Boolean(
+        r.vendor || r.desc || r.fileName ||
+        (r.gross !== '' && Number(r.gross) !== 0) ||
+        (r.vat !== '' && Number(r.vat) !== 0)
+      );
+    }
+
+    function stats(prj) {
+      let count = 0;
+      let gross = 0;
+      let vat = 0;
+      for (const r of prj.rows) {
+        if (rowHasData(r)) {
+          count += 1;
+          gross += Number(r.gross) || 0;
+          vat += Number(r.vat) || 0;
+        }
+      }
+      const net = gross - vat;
+      const petty = Number(prj.pettyCash) || 0;
+      const balance = petty - gross; // > 0 betala tillbaka till bolaget, < 0 få tillbaka
+      return { count, gross, vat, net, petty, balance };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // TEMA & SPARNING
+    // =========================================================================
+    function applyTheme(theme) {
+      const isDark = theme !== 'light';
+      document.documentElement.classList.toggle('dark', isDark);
+      const btn = document.getElementById('btnThemeToggle');
+      if (btn) btn.textContent = isDark ? 'Ljust läge' : 'Mörkt läge';
+      try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+    }
+
+    function saveState() {
+      const prj = currentProject();
+      if (prj) prj.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const t = new Date();
+        const hh = String(t.getHours()).padStart(2, '0');
+        const mm = String(t.getMinutes()).padStart(2, '0');
+        const ind = document.getElementById('saveIndicator');
+        if (ind) ind.textContent = `Sparad ${hh}:${mm}`;
+      } catch (e) {
+        console.error('Kunde inte spara:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+            state = parsed;
+            if (!state.activeProjectId || !state.projects.some(p => p.id === state.activeProjectId)) {
+              state.activeProjectId = state.projects[0].id;
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+      const fresh = createProject('Nytt projekt');
+      state = {
+        activeProjectId: fresh.id,
+        activeTab: 'receipts',
+        activeRowIndex: 0,
+        projects: [fresh]
+      };
+    }
+
+    // =========================================================================
+    // BILDKONVERTERING & AI-AVLÄSNING (GEMINI VISION)
+    // =========================================================================
+    async function fileToOptimizedPayload(file) {
+      const lower = (file.name || '').toLowerCase();
+      const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
+
+      const rawDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+
+      if (isPdf) {
+        return {
+          dataUrl: rawDataUrl,
+          mimeType: 'application/pdf',
+          fileName: file.name,
+          size: file.size
+        };
+      }
+
+      // Försök skala ner och konvertera bild till JPEG via canvas
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const i = new Image();
+          i.onload = () => resolve(i);
+          i.onerror = reject;
+          i.src = rawDataUrl;
+        });
+
+        const maxDim = 1400;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const jpegUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+        return {
+          dataUrl: jpegUrl,
+          mimeType: 'image/jpeg',
+          fileName: file.name,
+          size: file.size
+        };
+      } catch (e) {
+        // Fallback för t.ex. HEIC om webbläsaren inte kan rendera den i canvas
+        let mime = file.type;
+        if (!mime) {
+          if (lower.endsWith('.heic')) mime = 'image/heic';
+          else if (lower.endsWith('.png')) mime = 'image/png';
+          else if (lower.endsWith('.webp')) mime = 'image/webp';
+          else mime = 'image/jpeg';
+        }
+        return {
+          dataUrl: rawDataUrl,
+          mimeType: mime,
+          fileName: file.name,
+          size: file.size
+        };
+      }
+    }
+
+    async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const base64Data = (cached.dataUrl || '').split(',')[1] || '';
+      if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
+
+      const prompt = isRetry
+        ? `Gör en noggrann ANDRA avläsning av detta svenska kvitto.
+Prioritera att hitta EXAKT butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}) och en kort svensk beskrivning av varorna.
+Om kvittot innehåller både köp och retur (t.ex. "Att erhålla 300,00 kr", moms "-60,00 kr"), använd nettobeloppet för transaktionen.
+Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym" som desc.
+Returnera ENDAST giltig JSON med fälten: vendor, desc, gross (nummer), vat (nummer), currency, date (YYYY-MM-DD), receiptId.`
+        : `Läs av detta kvitto noggrant.
+Vanliga/återkommande butiker är t.ex. ${knownVendorsList.join(', ')}.
+Extrahera:
+- vendor: butik/leverantör (t.ex. H&M, COS, Zara, Åhléns)
+- desc: kort svensk beskrivning av vad som köpts (om det inte går att avgöra, skriv "Kostym")
+- gross: totalt belopp inkl. moms som nummer (negativt om det är en retur/återbetalning)
+- vat: momsbelopp som nummer
+- currency: t.ex. SEK
+- date: YYYY-MM-DD
+- receiptId: kvittonummer om synligt
+Returnera ENDAST giltig JSON.`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: cached.mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              vendor: { type: 'STRING' },
+              desc: { type: 'STRING' },
+              gross: { type: 'NUMBER' },
+              vat: { type: 'NUMBER' },
+              currency: { type: 'STRING' },
+              date: { type: 'STRING' },
+              receiptId: { type: 'STRING' }
+            }
+          }
+        }
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      let res;
+      try {
+        res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error('Timeout (25s)');
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      return JSON.parse(text);
+    }
+
+    function isDuplicateRow(prj, rowIndex, candidate) {
+      for (let i = 0; i < prj.rows.length; i++) {
+        if (i === rowIndex) continue;
+        const other = prj.rows[i];
+        if (!rowHasData(other)) continue;
+        if (candidate.receiptId && other.receiptId && candidate.receiptId === other.receiptId) {
+          return true;
+        }
+        if (
+          candidate.vendor && other.vendor &&
+          candidate.date && other.date &&
+          candidate.gross !== '' && other.gross !== '' &&
+          candidate.vendor.toLowerCase() === other.vendor.toLowerCase() &&
+          candidate.date === other.date &&
+          roundInt(candidate.gross) === roundInt(other.gross)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    async function runOcrForRow(rowIndex) {
+      const prj = currentProject();
+      const row = prj?.rows[rowIndex];
+      if (!row) return;
+
+      const cached = fileDataCache.get(row.id);
+      if (!cached) {
+        showToast('Bilddata saknas i denna session. Ladda upp filen igen.');
+        return;
+      }
+
+      const usedVendors = Array.from(new Set(
+        prj.rows.map(r => r.vendor).filter(Boolean).concat(KNOWN_VENDORS)
+      ));
+
+      row.status = 'Läser av...';
+      render();
+
+      try {
+        let parsed = await callGeminiVision(cached, usedVendors, false);
+
+        // Steg 2: extra omläsning om leverantör eller beskrivning saknas
+        const missingCore = !parsed.vendor || !parsed.vendor.trim() || !parsed.desc || !parsed.desc.trim();
+        if (missingCore) {
+          row.status = 'Läser av (steg 2)...';
+          render();
+          const retry = await callGeminiVision(cached, usedVendors, true);
+          parsed = {
+            vendor: retry.vendor || parsed.vendor || '',
+            desc: retry.desc || parsed.desc || '',
+            gross: (typeof retry.gross === 'number' && !Number.isNaN(retry.gross)) ? retry.gross : parsed.gross,
+            vat: (typeof retry.vat === 'number' && !Number.isNaN(retry.vat)) ? retry.vat : parsed.vat,
+            currency: retry.currency || parsed.currency || 'SEK',
+            date: retry.date || parsed.date || '',
+            receiptId: retry.receiptId || parsed.receiptId || ''
+          };
+          row.status = 'Avläst (omläsning) · granska';
+        } else {
+          row.status = 'Avläst · granska';
+        }
+
+        const cand = {
+          vendor: (parsed.vendor || '').trim(),
+          desc: (parsed.desc || '').trim() || 'Kostym',
+          gross: Number.isFinite(Number(parsed.gross)) ? roundInt(parsed.gross) : '',
+          vat: Number.isFinite(Number(parsed.vat)) ? roundInt(parsed.vat) : '',
+          currency: parsed.currency || 'SEK',
+          date: parsed.date || '',
+          receiptId: (parsed.receiptId || '').trim()
+        };
+
+        if (isDuplicateRow(prj, rowIndex, cand)) {
+          row.duplicate = true;
+          row.status = 'Dubblett · redan inläst';
+          showToast(`Dubblett upptäckt: ${cand.vendor || row.fileName} finns redan.`);
+        } else {
+          row.duplicate = false;
+        }
+
+        row.vendor = cand.vendor;
+        row.desc = cand.desc;
+        row.gross = cand.gross;
+        row.vat = cand.vat;
+        row.vatRate = 'manual';
+        row.currency = cand.currency;
+        row.date = cand.date;
+        row.receiptId = cand.receiptId;
+
+        saveState();
+        render();
+      } catch (err) {
+        row.status = 'Kunde inte läsas av';
+        render();
+        showToast(`Avläsning misslyckades (${err.message})`);
+      }
+    }
+
+    async function addFiles(files) {
+      const prj = currentProject();
+      if (!prj) return;
+      let added = 0;
+
+      for (const file of files) {
+        // Dubblettregel på filnamn + storlek
+        const exists = prj.rows.some(r =>
+          r.fileName && r.fileName.toLowerCase() === file.name.toLowerCase() &&
+          (r.fileSize === 0 || r.fileSize === file.size)
+        );
+        if (exists) {
+          showToast(`"${file.name}" finns redan i projektet.`);
+          continue;
+        }
+
+        const emptyIdx = prj.rows.findIndex(r => !rowHasData(r));
+        if (emptyIdx === -1) {
+          showToast('Alla 32 rader är upptagna.');
+          break;
+        }
+
+        try {
+          const payload = await fileToOptimizedPayload(file);
+          const row = prj.rows[emptyIdx];
+          row.fileName = file.name;
+          row.fileSize = file.size;
+          row.status = 'Uppladdad · granska';
+          row.duplicate = false;
+          fileDataCache.set(row.id, payload);
+          state.activeRowIndex = emptyIdx;
+          added += 1;
+        } catch (err) {
+          showToast(`Kunde inte läsa filen "${file.name}".`);
+        }
+      }
+
+      if (added > 0) {
+        saveState();
+        render();
+        showToast(`${added} fil(er) uppladdade.`);
+      }
+    }
+
+    // =========================================================================
+    // PDF- & CSV-EXPORT (INGA DECIMALER, INGEN GODK.-KOLUMN)
+    // =========================================================================
+    function exportPdf() {
+      const prj = currentProject();
+      if (!prj) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const s = stats(prj);
+      const today = new Date().toISOString().slice(0, 10);
+
+      doc.setFontSize(18);
+      doc.setFont('helvetica', 'bold');
+      doc.text('KVITTOREDOVISNING', 14, 18);
+
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'normal');
+      doc.text(prj.project || 'Projekt', 14, 25);
+
+      doc.setFontSize(9.5);
+      doc.text(`Namn: ${prj.name || '–'}`, 14, 34);
+      doc.text(`Period: ${prj.period || '–'}`, 14, 39);
+      doc.text(`Bank: ${prj.bank || '–'}`, 14, 44);
+      doc.text(`Clearing/Konto: ${prj.bankAccount || '–'}`, 14, 49);
+
+      const balText = s.balance > 0
+        ? `Att betala tillbaka: ${fmtKr(s.balance)}`
+        : s.balance < 0
+          ? `Att få tillbaka: ${fmtKr(Math.abs(s.balance))}`
+          : 'Saldo: 0 kr';
+
+      doc.text(`Datum: ${today}`, 120, 34);
+      doc.text(`Handkassa: ${fmtKr(s.petty)}`, 120, 39);
+      doc.text(`Summa ink. moms: ${fmtKr(s.gross)}`, 120, 44);
+      doc.text(balText, 120, 49);
+
+      const activeRows = prj.rows.filter(rowHasData);
+      const body = activeRows.map(r => [
+        String(r.num),
+        r.date || '–',
+        r.vendor || r.fileName || '–',
+        r.desc || '–',
+        r.account || '–',
+        fmtNum(r.gross),
+        fmtNum(r.vat),
+        fmtNum((Number(r.gross) || 0) - (Number(r.vat) || 0))
+      ]);
+
+      body.push([
+        '',
+        '',
+        '',
+        '',
+        'TOTALT',
+        fmtNum(s.gross),
+        fmtNum(s.vat),
+        fmtNum(s.net)
+      ]);
+
+      doc.autoTable({
+        startY: 56,
+        head: [['Nr', 'Datum', 'Leverantör', 'Beskrivning', 'Konto', 'Ink. moms', 'Moms', 'Exkl. moms']],
+        body,
+        theme: 'grid',
+        styles: { fontSize: 8.5, cellPadding: 2.2, overflow: 'linebreak' },
+        headStyles: { fillColor: [37, 99, 235], textColor: 255, fontStyle: 'bold' },
+        columnStyles: {
+          0: { cellWidth: 10 },
+          1: { cellWidth: 21 },
+          2: { cellWidth: 28 },
+          3: { cellWidth: 52 },
+          4: { cellWidth: 16 },
+          5: { halign: 'right', cellWidth: 19 },
+          6: { halign: 'right', cellWidth: 17 },
+          7: { halign: 'right', cellWidth: 19 }
+        },
+        didParseCell: (data) => {
+          if (data.row.index === body.length - 1) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [241, 245, 249];
+          }
+        }
+      });
+
+      // Numrerade bilagesidor för uppladdade bilder
+      for (const r of activeRows) {
+        const cached = fileDataCache.get(r.id);
+        if (!cached || !cached.dataUrl || cached.mimeType === 'application/pdf') continue;
+        try {
+          doc.addPage();
+          doc.setFontSize(12);
+          doc.setFont('helvetica', 'bold');
+          doc.text(`Kvitto #${r.num} – ${r.vendor || r.fileName || ''}`, 14, 15);
+          doc.setFontSize(9);
+          doc.setFont('helvetica', 'normal');
+          doc.text(`${r.date || ''}   ${r.desc || ''}   ${fmtKr(r.gross)}`, 14, 21);
+          doc.addImage(cached.dataUrl, 'JPEG', 14, 28, 180, 240, undefined, 'FAST');
+        } catch (e) {
+          console.warn('Kunde inte bädda in bild i PDF:', e);
+        }
+      }
+
+      const fileName = `kvittoredovisning_${(prj.project || 'projekt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.pdf`;
+      doc.save(fileName);
+      const statusEl = document.getElementById('pdfStatusText');
+      if (statusEl) statusEl.textContent = `PDF skapad: ${fileName}`;
+      showToast('PDF exporterad!');
+    }
+
+    function exportCsv() {
+      const prj = currentProject();
+      if (!prj) return;
+      const header = ['Nr', 'Datum', 'Leverantör', 'Beskrivning', 'Konto', 'Ink. moms', 'Moms', 'Exkl. moms', 'Valuta', 'Kvitto-ID'];
+      const lines = [header.join(';')];
+      for (const r of prj.rows) {
+        if (!rowHasData(r)) continue;
+        const net = (Number(r.gross) || 0) - (Number(r.vat) || 0);
+        lines.push([
+          r.num,
+          r.date || '',
+          `"${(r.vendor || '').replace(/"/g, '""')}"`,
+          `"${(r.desc || '').replace(/"/g, '""')}"`,
+          r.account || '',
+          roundInt(r.gross),
+          roundInt(r.vat),
+          roundInt(net),
+          r.currency || 'SEK',
+          r.receiptId || ''
+        ].join(';'));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kvitton_${(prj.project || 'projekt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exporterad!');
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'palmer_kvittoredovisning_backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON-backup sparad!');
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function render() {
+      const prj = currentProject();
+      if (!prj) return;
+      const s = stats(prj);
+
+      // Projektväljare
+      const sel = document.getElementById('projectSelect');
+      if (sel) {
+        sel.innerHTML = state.projects.map(p =>
+          `<option value="${p.id}" ${p.id === prj.id ? 'selected' : ''}>${p.project || 'Namnlöst projekt'}</option>`
+        ).join('');
+      }
+
+      // Flikar
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('bg-[var(--accent)]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-[var(--muted)]', !active);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`);
+      });
+      const countBadge = document.getElementById('tabReceiptCount');
+      if (countBadge) countBadge.textContent = s.count;
+
+      // STATUS
+      const budgetVal = Number(prj.budget) || 0;
+      const basis = prj.budgetBasis || 'gross';
+      const spent = basis === 'net' ? s.net : s.gross;
+      const remain = budgetVal - spent;
+      const pct = budgetVal > 0 ? Math.round((spent / budgetVal) * 100) : 0;
+
+      document.getElementById('basisGross').className = `px-3 py-1.5 text-xs font-medium ${basis === 'gross' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'}`;
+      document.getElementById('basisNet').className = `px-3 py-1.5 text-xs font-medium border-l border-[var(--line)] ${basis === 'net' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-2)] text-[var(--muted)]'}`;
+
+      const remainCard = document.getElementById('budgetRemainCard');
+      const remainEl = document.getElementById('budgetRemainVal');
+      const remainSub = document.getElementById('budgetRemainSub');
+      const barFill = document.getElementById('budgetBarFill');
+
+      remainEl.textContent = fmtKr(remain);
+      document.getElementById('budgetSpentVal').textContent = fmtKr(spent);
+      document.getElementById('budgetSpentSub').textContent = basis === 'net' ? 'Exkl. moms' : 'Inkl. moms';
+
+      if (document.activeElement !== document.getElementById('statusBudgetInput')) {
+        document.getElementById('statusBudgetInput').value = budgetVal || '';
+      }
+      if (document.activeElement !== document.getElementById('statusPettyInput')) {
+        document.getElementById('statusPettyInput').value = s.petty || '';
+      }
+
+      if (budgetVal > 0 && remain < 0) {
+        remainCard.style.background = 'var(--err-bg)';
+        remainCard.style.borderColor = 'var(--err-line)';
+        remainEl.style.color = 'var(--err-text)';
+        remainSub.textContent = `Budget överskriden (${pct}% förbrukat)`;
+        barFill.style.background = 'var(--err-line)';
+      } else {
+        remainCard.style.background = 'var(--ok-bg)';
+        remainCard.style.borderColor = 'var(--ok-line)';
+        remainEl.style.color = 'var(--ok-text)';
+        remainSub.textContent = budgetVal > 0 ? `${Math.max(0, 100 - pct)}% kvar` : 'Ange totalbudget';
+        barFill.style.background = 'var(--ok-line)';
+      }
+
+      document.getElementById('budgetBarLeft').textContent = `${fmtKr(remain)} kvar`;
+      document.getElementById('budgetBarRight').textContent = `${pct}% förbrukat`;
+      barFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+
+      document.getElementById('recGrossVal').textContent = fmtKr(s.gross);
+      const balLabel = document.getElementById('recBalanceLabel');
+      const balVal = document.getElementById('recBalanceVal');
+      if (s.balance > 0) {
+        balLabel.textContent = 'Att betala tillbaka';
+        balVal.textContent = fmtKr(s.balance);
+        balVal.style.color = 'var(--ok-text)';
+      } else if (s.balance < 0) {
+        balLabel.textContent = 'Att få tillbaka';
+        balVal.textContent = fmtKr(Math.abs(s.balance));
+        balVal.style.color = 'var(--err-text)';
+      } else {
+        balLabel.textContent = 'Att betala / få tillbaka';
+        balVal.textContent = '0 kr';
+        balVal.style.color = 'var(--text)';
+      }
+
+      // KVITTON KPI
+      document.getElementById('kpiCount').textContent = s.count;
+      document.getElementById('kpiGross').textContent = fmtKr(s.gross);
+      document.getElementById('kpiVat').textContent = fmtKr(s.vat);
+      document.getElementById('kpiNet').textContent = fmtKr(s.net);
+
+      // Underlagslista
+      const fileList = document.getElementById('fileList');
+      const fileRows = prj.rows.map((r, idx) => ({ r, idx })).filter(({ r }) => r.fileName);
+      fileList.innerHTML = fileRows.map(({ r, idx }) => {
+        const active = idx === state.activeRowIndex;
+        const hasCache = fileDataCache.has(r.id);
+        const subText = r.status || (hasCache ? 'Klar att läsa av' : 'Saknar bilddata i session');
+        return `
+          <div data-select-row="${idx}" class="p-2.5 border ${active ? 'border-[var(--accent)] bg-[var(--surface-2)]' : 'border-[var(--line)]'} flex items-center justify-between gap-2 cursor-pointer">
+            <div class="min-w-0">
+              <div class="text-xs font-medium truncate">${r.fileName}</div>
+              <div class="text-[11px] ${r.duplicate ? 'text-[var(--err-text)]' : 'text-[var(--muted)]'} truncate">${subText}</div>
+            </div>
+            <button type="button" data-delete-row="${idx}" class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-1">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      // Granskning
+      const row = prj.rows[state.activeRowIndex] || prj.rows[0];
+      document.getElementById('reviewRowLabel').textContent = `Rad ${row.num} / ${TOTAL_ROWS}`;
+      document.getElementById('reviewFileName').textContent = row.fileName || (row.vendor ? `${row.vendor}` : 'Ingen fil vald');
+
+      const syncVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val ?? '';
+      };
+      syncVal('fVendor', row.vendor);
+      syncVal('fDesc', row.desc);
+      syncVal('fAccount', row.account);
+      syncVal('fGross', row.gross);
+      syncVal('fVat', row.vat);
+      syncVal('fVatRate', row.vatRate || '25');
+      syncVal('fCurrency', row.currency || 'SEK');
+      syncVal('fDate', row.date);
+      syncVal('fReceiptId', row.receiptId);
+
+      const netRow = (Number(row.gross) || 0) - (Number(row.vat) || 0);
+      document.getElementById('fNetDisplay').textContent = fmtKr(netRow);
+
+      const warnEl = document.getElementById('reviewWarning');
+      if (row.duplicate) {
+        warnEl.textContent = 'Varning: Detta kvitto verkar vara en dubblett av en annan rad.';
+      } else if (rowHasData(row) && !row.desc) {
+        warnEl.textContent = 'Beskrivning saknas';
+      } else {
+        warnEl.textContent = '';
+      }
+
+      // Tabell 1–32
+      const tbody = document.getElementById('receiptsTableBody');
+      tbody.innerHTML = prj.rows.map((r, idx) => {
+        const has = rowHasData(r);
+        const isSel = idx === state.activeRowIndex;
+        const rNet = (Number(r.gross) || 0) - (Number(r.vat) || 0);
+        const statusColor = r.duplicate ? 'text-[var(--err-text)]' : has ? 'text-[var(--warn-text)]' : 'text-[var(--muted)]';
+        return `
+          <tr data-select-row="${idx}" class="cursor-pointer hover:bg-[var(--surface-2)] ${isSel ? 'bg-[var(--surface-2)]' : ''}">
+            <td class="py-2 px-3 tabular-nums text-[var(--muted)]">${r.num}</td>
+            <td class="py-2 px-3 font-medium truncate max-w-[160px]">${r.vendor || r.fileName || ''}</td>
+            <td class="py-2 px-3 text-[var(--muted)] truncate max-w-[220px]">${r.desc || ''}</td>
+            <td class="py-2 px-3 text-[var(--muted)]">${r.account || ''}</td>
+            <td class="py-2 px-3 text-right tabular-nums">${has ? fmtNum(r.gross) : ''}</td>
+            <td class="py-2 px-3 text-right tabular-nums text-[var(--muted)]">${has ? fmtNum(r.vat) : ''}</td>
+            <td class="py-2 px-3 text-right tabular-nums font-medium">${has ? fmtNum(rNet) : ''}</td>
+            <td class="py-2 px-3 text-xs ${statusColor}">${has ? (r.duplicate ? 'Dubblett' : 'Granskning') : '–'}</td>
+            <td class="py-2 px-3 text-right whitespace-nowrap">
+              ${has ? `
+                <button type="button" data-edit-row="${idx}" class="px-2 py-1 text-xs border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--accent)] mr-1">Redigera</button>
+                <button type="button" data-delete-row="${idx}" title="Ta bort" class="px-2 py-1 text-xs border border-[var(--line)] text-[var(--err-text)] hover:bg-[var(--err-bg)]">✕</button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // PROJEKT-FLIK
+      syncVal('metaProject', prj.project);
+      syncVal('metaName', prj.name);
+      syncVal('metaPeriod', prj.period);
+      syncVal('metaBank', prj.bank);
+      syncVal('metaAccount', prj.bankAccount);
+      syncVal('metaPetty', prj.pettyCash || '');
+      syncVal('metaBudget', prj.budget || '');
+      syncVal('metaBudgetBasis', prj.budgetBasis || 'gross');
+      syncVal('metaRepayTo', prj.repayTo);
+
+      const metaStatus = document.getElementById('metaBudgetStatus');
+      if (budgetVal > 0) {
+        metaStatus.textContent = `Kvar: ${fmtKr(remain)} (${Math.max(0, 100 - pct)}%)`;
+        metaStatus.style.color = remain < 0 ? 'var(--err-text)' : 'var(--ok-text)';
+        metaStatus.style.borderColor = remain < 0 ? 'var(--err-line)' : 'var(--ok-line)';
+      } else {
+        metaStatus.textContent = 'Ingen budget angiven';
+        metaStatus.style.color = 'var(--muted)';
+        metaStatus.style.borderColor = 'var(--line)';
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    function bindEvents() {
+      // Tema
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(next);
+      });
+
+      // Byt flik
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          saveState();
+          render();
+        });
+      });
+
+      // Byt projekt
+      document.getElementById('projectSelect').addEventListener('change', (e) => {
+        state.activeProjectId = e.target.value;
+        state.activeRowIndex = 0;
+        saveState();
+        render();
+      });
+
+      // Nytt projekt modal
+      const modal = document.getElementById('newProjectModal');
+      const input = document.getElementById('newProjectNameInput');
+      document.getElementById('btnNewProject').addEventListener('click', () => {
+        input.value = '';
+        modal.classList.remove('hidden');
+        setTimeout(() => input.focus(), 50);
+      });
+      document.getElementById('btnCancelNewProject').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('btnConfirmNewProject').addEventListener('click', () => {
+        const name = input.value.trim() || `Projekt ${state.projects.length + 1}`;
+        const p = createProject(name);
+        state.projects.push(p);
+        state.activeProjectId = p.id;
+        state.activeRowIndex = 0;
+        state.activeTab = 'receipts';
+        modal.classList.add('hidden');
+        saveState();
+        render();
+        const st = document.getElementById('projectSaveStatus');
+        if (st) st.textContent = `✓ "${name}" skapat`;
+        showToast(`Projektet "${name}" skapat!`);
+      });
+
+      // Status-flik
+      document.getElementById('basisGross').addEventListener('click', () => {
+        currentProject().budgetBasis = 'gross';
+        saveState(); render();
+      });
+      document.getElementById('basisNet').addEventListener('click', () => {
+        currentProject().budgetBasis = 'net';
+        saveState(); render();
+      });
+      document.getElementById('statusBudgetInput').addEventListener('input', (e) => {
+        currentProject().budget = roundInt(e.target.value);
+        saveState(); render();
+      });
+      document.getElementById('statusPettyInput').addEventListener('input', (e) => {
+        currentProject().pettyCash = roundInt(e.target.value);
+        saveState(); render();
+      });
+
+      // Exporter
+      document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+      document.getElementById('btnExportJson').addEventListener('click', exportJson);
+      document.getElementById('btnExportPdfStatus').addEventListener('click', exportPdf);
+      document.getElementById('btnLogPdf').addEventListener('click', exportPdf);
+
+      // Filuppladdning & kamera
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const cameraInput = document.getElementById('cameraInput');
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-[var(--accent)]'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-[var(--accent)]'));
+      dropZone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-[var(--accent)]');
+        const files = Array.from(e.dataTransfer.files || []);
+        if (files.length) await addFiles(files);
+      });
+      fileInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) await addFiles(files);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnTakePhoto').addEventListener('click', () => cameraInput.click());
+      cameraInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) await addFiles(files);
+        e.target.value = '';
+      });
+
+      // AI-avläsning (enskild & batch)
+      document.getElementById('btnOcrSingle').addEventListener('click', async () => {
+        await runOcrForRow(state.activeRowIndex);
+      });
+
+      document.getElementById('btnOcrBatch').addEventListener('click', async () => {
+        const btn = document.getElementById('btnOcrBatch');
+        const prog = document.getElementById('batchProgress');
+        const prj = currentProject();
+        if (!prj) return;
+
+        const queue = prj.rows
+          .map((r, idx) => ({ r, idx }))
+          .filter(({ r }) => fileDataCache.has(r.id) && (!r.vendor || !r.desc || !(Number(r.gross) > 0)));
+
+        if (!queue.length) {
+          showToast('Inga olästa kvitton i minnet för denna session.');
+          return;
+        }
+
+        btn.disabled = true;
+        prog.classList.remove('hidden');
+        let done = 0;
+        try {
+          for (const item of queue) {
+            done += 1;
+            prog.textContent = `Läser av ${done} / ${queue.length}: ${item.r.fileName || 'Kvitto'}...`;
+            await runOcrForRow(item.idx);
+            if (done < queue.length) {
+              await new Promise(resolve => setTimeout(resolve, 700));
+            }
+          }
+          prog.textContent = `Klar! ${done} kvitto(n) avlästa.`;
+          setTimeout(() => prog.classList.add('hidden'), 4000);
+          showToast(`Batch-avläsning klar (${done} st)`);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Lägg till manuellt
+      document.getElementById('btnAddManual').addEventListener('click', () => {
+        const prj = currentProject();
+        const idx = prj.rows.findIndex(r => !rowHasData(r));
+        if (idx === -1) {
+          showToast('Alla 32 rader är upptagna.');
+          return;
+        }
+        state.activeRowIndex = idx;
+        render();
+        document.getElementById('fVendor').focus();
+      });
+
+      // Rensa aktiv rad
+      document.getElementById('btnClearActiveRow').addEventListener('click', () => {
+        const prj = currentProject();
+        const old = prj.rows[state.activeRowIndex];
+        fileDataCache.delete(old.id);
+        prj.rows[state.activeRowIndex] = createEmptyRow(state.activeRowIndex + 1);
+        saveState(); render();
+        showToast(`Rad ${state.activeRowIndex + 1} rensad.`);
+      });
+
+      // Granskningsfält
+      const bindField = (id, key, isNum = false) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const prj = currentProject();
+          const row = prj.rows[state.activeRowIndex];
+          row[key] = isNum ? (e.target.value === '' ? '' : roundInt(e.target.value)) : e.target.value;
+          if (key === 'gross' && row.vatRate !== 'manual') {
+            const rate = Number(row.vatRate) || 0;
+            row.vat = row.gross === '' ? '' : roundInt(row.gross - row.gross / (1 + rate / 100));
+          }
+          if (key === 'vat') row.vatRate = 'manual';
+          saveState();
+          render();
+        });
+      };
+      bindField('fVendor', 'vendor');
+      bindField('fDesc', 'desc');
+      bindField('fAccount', 'account');
+      bindField('fGross', 'gross', true);
+      bindField('fVat', 'vat', true);
+      bindField('fCurrency', 'currency');
+      bindField('fDate', 'date');
+      bindField('fReceiptId', 'receiptId');
+
+      document.getElementById('fVatRate').addEventListener('change', (e) => {
+        const row = currentProject().rows[state.activeRowIndex];
+        row.vatRate = e.target.value;
+        if (row.vatRate !== 'manual' && row.gross !== '') {
+          const rate = Number(row.vatRate) || 0;
+          row.vat = roundInt(row.gross - row.gross / (1 + rate / 100));
+        }
+        saveState(); render();
+      });
+
+      // Klick i listor (välja / redigera / ta bort)
+      document.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-delete-row]');
+        if (delBtn) {
+          e.stopPropagation();
+          const idx = Number(delBtn.dataset.deleteRow);
+          const prj = currentProject();
+          fileDataCache.delete(prj.rows[idx].id);
+          prj.rows[idx] = createEmptyRow(idx + 1);
+          saveState(); render();
+          showToast(`Rad ${idx + 1} borttagen.`);
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-row]');
+        if (editBtn) {
+          e.stopPropagation();
+          state.activeRowIndex = Number(editBtn.dataset.editRow);
+          render();
+          const fv = document.getElementById('fVendor');
+          fv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => fv.focus(), 150);
+          return;
+        }
+        const selRow = e.target.closest('[data-select-row]');
+        if (selRow) {
+          state.activeRowIndex = Number(selRow.dataset.selectRow);
+          render();
+        }
+      });
+
+      // Projektuppgifter
+      const bindMeta = (id, key, isNum = false) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          currentProject()[key] = isNum ? roundInt(e.target.value) : e.target.value;
+          saveState(); render();
+        });
+      };
+      bindMeta('metaProject', 'project');
+      bindMeta('metaName', 'name');
+      bindMeta('metaPeriod', 'period');
+      bindMeta('metaBank', 'bank');
+      bindMeta('metaAccount', 'bankAccount');
+      bindMeta('metaPetty', 'pettyCash', true);
+      bindMeta('metaBudget', 'budget', true);
+      bindMeta('metaBudgetBasis', 'budgetBasis');
+      bindMeta('metaRepayTo', 'repayTo');
+
+      document.getElementById('btnSaveProject').addEventListener('click', () => {
+        saveState();
+        const t = new Date();
+        const hh = String(t.getHours()).padStart(2, '0');
+        const mm = String(t.getMinutes()).padStart(2, '0');
+        const prj = currentProject();
+        document.getElementById('projectSaveStatus').textContent = `✓ "${prj.project}" sparat kl. ${hh}:${mm}`;
+        showToast(`Projektet "${prj.project}" sparat!`);
+      });
+
+      document.getElementById('btnResetReceipts').addEventListener('click', () => {
+        const prj = currentProject();
+        for (const r of prj.rows) fileDataCache.delete(r.id);
+        prj.rows = Array.from({ length: TOTAL_ROWS }, (_, i) => createEmptyRow(i + 1));
+        state.activeRowIndex = 0;
+        saveState(); render();
+        showToast('Alla kvitton i projektet har återställts.');
+      });
+
+      document.getElementById('btnDeleteProject').addEventListener('click', () => {
+        if (state.projects.length <= 1) {
+          showToast('Du måste ha minst ett projekt.');
+          return;
+        }
+        const prj = currentProject();
+        for (const r of prj.rows) fileDataCache.delete(r.id);
+        state.projects = state.projects.filter(p => p.id !== prj.id);
+        state.activeProjectId = state.projects[0].id;
+        state.activeRowIndex = 0;
+        saveState(); render();
+        showToast('Projektet raderades.');
+      });
+    }
+
+    // Starta appen
+    applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+    loadState();
+    bindEvents();
+    render();
+  </script>
+</body>
+</html>
