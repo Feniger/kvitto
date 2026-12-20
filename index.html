@@ -493,7 +493,7 @@
               <span id="vendorRegistryCount" class="text-[11px] text-[var(--muted)]"></span>
             </div>
             <div class="flex flex-wrap sm:flex-nowrap gap-2 mb-2">
-              <input type="text" id="newVendorInput" placeholder="Lägg till leverantör, t.ex. Grandpa, Our Legacy..." class="w-full px-3 py-1.5 text-sm" />
+              <input type="text" id="newVendorInput" placeholder="Lägg till leverantör(er), separera med komma t.ex. Grandpa, Our Legacy..." class="w-full px-3 py-1.5 text-sm" />
               <button type="button" id="btnAddVendor"
                 class="px-3 py-1.5 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] whitespace-nowrap">
                 + Lägg till
@@ -877,7 +877,7 @@
 
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
@@ -914,25 +914,38 @@ Svara ENDAST med ett rent JSON-objekt:
         }
       };
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-      let res;
-      try {
-        res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        });
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          throw new Error('Timeout (30s)');
+      let res = null;
+      let lastErr = null;
+      for (const model of models) {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        try {
+          res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (err && err.name === 'AbortError') {
+            lastErr = new Error('Timeout (30s)');
+            continue;
+          }
+          throw err;
         }
-        throw err;
-      } finally {
         clearTimeout(timeoutId);
+
+        if (res.status === 404) {
+          console.warn(`Modell ${model} gav 404, provar nästa...`);
+          lastErr = new Error(`HTTP 404 (${model})`);
+          continue;
+        }
+        break;
       }
 
+      if (!res) throw (lastErr || new Error('Ingen modell svarade'));
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
         console.error('Gemini API fel:', res.status, errText);
@@ -1647,12 +1660,19 @@ Svara ENDAST med ett rent JSON-objekt:
 
       document.getElementById('btnAddVendor').addEventListener('click', () => {
         const inp = document.getElementById('newVendorInput');
-        const val = inp.value.trim();
-        if (!val) return;
-        registerVendor(val);
+        const raw = inp.value;
+        if (!raw.trim()) return;
+        const items = raw
+          .split(',')
+          .map(s => cleanVendorString(s))
+          .filter(s => s && s.length >= 2);
+        if (!items.length) return;
+        items.forEach(name => registerVendor(name));
         inp.value = '';
         render();
-        showToast(`"${val}" tillagd i leverantörsregistret.`);
+        showToast(items.length === 1
+          ? `"${items[0]}" tillagd i leverantörsregistret.`
+          : `${items.length} leverantörer tillagda i registret.`);
       });
 
       document.getElementById('newVendorInput').addEventListener('keydown', (e) => {
