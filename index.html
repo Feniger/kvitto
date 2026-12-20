@@ -549,7 +549,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v1.4 · 2026-12-20';
+    const APP_VERSION = 'v1.5 · 2026-12-20';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -882,7 +882,7 @@
 
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
-      const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
