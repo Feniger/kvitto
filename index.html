@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v1.7 · 2026-12-20';
+    const APP_VERSION = 'v1.8 · 2026-12-20';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1714,22 +1714,6 @@ Svara ENDAST med ett rent JSON-objekt:
 
       document.getElementById('btnOcrSingle').addEventListener('click', async () => {
         try { await runOcrForRow(state.activeRowIndex); } catch (err) { console.error(err); }
-      });
-      fileInput.addEventListener('change', async (e) => {
-        const files = Array.from(e.target.files || []);
-        if (files.length) await addFiles(files);
-        e.target.value = '';
-      });
-
-      document.getElementById('btnTakePhoto').addEventListener('click', () => cameraInput.click());
-      cameraInput.addEventListener('change', async (e) => {
-        const files = Array.from(e.target.files || []);
-        if (files.length) await addFiles(files);
-        e.target.value = '';
-      });
-
-      document.getElementById('btnOcrSingle').addEventListener('click', async () => {
-        await runOcrForRow(state.activeRowIndex);
       });
 
       document.getElementById('btnOcrBatch').addEventListener('click', async () => {
