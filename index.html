@@ -785,7 +785,7 @@
 
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
@@ -816,6 +816,7 @@ Returnera ENDAST giltig JSON.`;
           ]
         }],
         generationConfig: {
+          temperature: 0.1,
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'OBJECT',
@@ -852,12 +853,20 @@ Returnera ENDAST giltig JSON.`;
       }
 
       if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error('Gemini API fel:', res.status, errText);
         throw new Error(`HTTP ${res.status}`);
       }
 
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      return JSON.parse(text);
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : (rawText || '{}'));
+
+      if (!parsed.vendor || !Number(parsed.gross)) {
+        console.warn('Gemini råsvar (ofullständigt):', rawText);
+      }
+      return parsed;
     }
 
     function isDuplicateRow(prj, rowIndex, candidate) {
