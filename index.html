@@ -112,6 +112,7 @@
               </svg>
             </div>
           </div>
+          <span class="app-version-badge px-2 py-1 text-[11px] font-mono font-semibold border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] whitespace-nowrap"></span>
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3">
@@ -409,7 +410,10 @@
     <!-- FLIK: PROJEKT -->
     <section id="tab-project" class="tab-panel hidden">
       <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
-        <h2 class="text-lg font-semibold mb-5">Projektuppgifter</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <h2 class="text-lg font-semibold">Projektuppgifter</h2>
+          <span class="app-version-badge px-2 py-1 text-xs font-mono font-semibold border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]"></span>
+        </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
           <div>
@@ -545,6 +549,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
+    const APP_VERSION = 'v1.4 · 2026-12-20';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1266,6 +1271,10 @@ Svara ENDAST med ett rent JSON-objekt:
       const prj = currentProject();
       if (!prj) return;
       const s = stats(prj);
+
+      document.querySelectorAll('.app-version-badge').forEach(el => {
+        el.textContent = APP_VERSION;
+      });
 
       const sel = document.getElementById('projectSelect');
       if (sel) {
