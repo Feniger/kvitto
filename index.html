@@ -308,7 +308,8 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
               <div>
                 <label for="fVendor" class="block text-xs font-medium text-[var(--muted)] mb-1">Leverantör</label>
-                <input type="text" id="fVendor" placeholder="t.ex. H&M, COS, Zara" class="w-full px-3 py-2 text-sm" />
+                <input type="text" id="fVendor" list="vendorDatalist" placeholder="t.ex. H&M, COS, Zara" class="w-full px-3 py-2 text-sm" />
+                <datalist id="vendorDatalist"></datalist>
               </div>
               <div>
                 <label for="fDesc" class="block text-xs font-medium text-[var(--muted)] mb-1">Beskrivning</label>
@@ -481,6 +482,24 @@
               Behövs om du kör appen externt (t.ex. via GitHub Pages). Nyckeln sparas i <code>localStorage</code> och skickas bara direkt till Google Gemini API när du läser av kvitton.
             </p>
           </div>
+
+          <!-- Leverantörsregister (lär sig återkommande leverantörer) -->
+          <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label class="block text-xs font-medium text-[var(--muted)]">
+                Leverantörsregister (används som förslag & hjälper AI att gissa rätt)
+              </label>
+              <span id="vendorRegistryCount" class="text-[11px] text-[var(--muted)]"></span>
+            </div>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2 mb-2">
+              <input type="text" id="newVendorInput" placeholder="Lägg till leverantör, t.ex. Grandpa, Our Legacy..." class="w-full px-3 py-1.5 text-sm" />
+              <button type="button" id="btnAddVendor"
+                class="px-3 py-1.5 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] whitespace-nowrap">
+                + Lägg till
+              </button>
+            </div>
+            <div id="vendorRegistryList" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto"></div>
+          </div>
         </div>
 
         <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
@@ -528,6 +547,7 @@
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
+    const VENDOR_REGISTRY_KEY = 'palmer_vendor_registry_v1';
     const TOTAL_ROWS = 32;
 
     const KNOWN_VENDORS = [
@@ -665,6 +685,52 @@
     }
 
     // =========================================================================
+    // LEVERANTÖRSREGISTER (LÄR SIG ÅTERKOMMANDE LEVERANTÖRER)
+    // =========================================================================
+    function getVendorRegistry() {
+      try {
+        const raw = localStorage.getItem(VENDOR_REGISTRY_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {}
+      return [...KNOWN_VENDORS];
+    }
+
+    function saveVendorRegistry(list) {
+      try {
+        localStorage.setItem(VENDOR_REGISTRY_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function registerVendor(name) {
+      const clean = cleanVendorString(name);
+      if (!clean || clean.length < 2) return;
+      const list = getVendorRegistry();
+      const exists = list.some(v => v.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        list.unshift(clean);
+        saveVendorRegistry(list.slice(0, 200));
+      }
+    }
+
+    function removeVendorFromRegistry(name) {
+      const list = getVendorRegistry().filter(v => v.toLowerCase() !== name.toLowerCase());
+      saveVendorRegistry(list);
+      render();
+    }
+
+    function getAllKnownVendors(prj) {
+      const fromProjects = (state.projects || [])
+        .flatMap(p => p.rows || [])
+        .map(r => cleanVendorString(r.vendor))
+        .filter(Boolean);
+      const fromRegistry = getVendorRegistry();
+      return Array.from(new Set([...fromProjects, ...fromRegistry, ...KNOWN_VENDORS]));
+    }
+
+    // =========================================================================
     // TEMA & SPARNING
     // =========================================================================
     function applyTheme(theme) {
@@ -744,7 +810,7 @@
           i.src = rawDataUrl;
         });
 
-        const maxDim = 1400;
+        const maxDim = 2000;
         let w = img.naturalWidth || img.width;
         let h = img.naturalHeight || img.height;
         if (w > maxDim || h > maxDim) {
@@ -758,7 +824,7 @@
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        const jpegUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const jpegUrl = canvas.toDataURL('image/jpeg', 0.90);
 
         return {
           dataUrl: jpegUrl,
@@ -783,6 +849,16 @@
       }
     }
 
+    function cleanVendorString(val) {
+      if (!val || typeof val !== 'string') return '';
+      const trimmed = val.trim();
+      const lower = trimmed.toLowerCase();
+      if (lower === 'null' || lower === 'okänd' || lower === 'unknown' || lower === 'n/a' || lower === 'ingen') {
+        return '';
+      }
+      return trimmed;
+    }
+
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
@@ -790,22 +866,24 @@
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
       const prompt = isRetry
-        ? `Gör en noggrann ANDRA avläsning av detta svenska kvitto.
-Prioritera att hitta EXAKT butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}) och en kort svensk beskrivning av varorna.
+        ? `Titta mycket noggrant på ALL text på detta svenska kvitto (både logotypen högst upp, mitten med varor/priser och längst ner vid organisationsnummer/butiksnamn).
+Skriv ALDRIG "Okänd" eller "null" om det finns minsta ledtråd till butik eller summa.
+Vanliga butiker: ${knownVendorsList.join(', ')}.
 Om kvittot innehåller både köp och retur (t.ex. "Att erhålla 300,00 kr", moms "-60,00 kr"), använd nettobeloppet för transaktionen.
-Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym" som desc.
-Returnera ENDAST giltig JSON med fälten: vendor, desc, gross (nummer), vat (nummer), currency, date (YYYY-MM-DD), receiptId.`
-        : `Läs av detta kvitto noggrant.
-Vanliga/återkommande butiker är t.ex. ${knownVendorsList.join(', ')}.
-Extrahera:
-- vendor: butik/leverantör (t.ex. H&M, COS, Zara, Åhléns)
-- desc: kort svensk beskrivning av vad som köpts (om det inte går att avgöra, skriv "Kostym")
-- gross: totalt belopp inkl. moms som nummer (negativt om det är en retur/återbetalning)
-- vat: momsbelopp som nummer
-- currency: t.ex. SEK
-- date: YYYY-MM-DD
-- receiptId: kvittonummer om synligt
-Returnera ENDAST giltig JSON.`;
+Svara ENDAST med ett rent JSON-objekt (inga markdown-block, inga kommentarer):
+{"vendor": "Butikens namn", "desc": "Kort svensk beskrivning av varorna", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`
+        : `Du är expert på att läsa av svenska och internationella kvitton (även skrynkliga eller sneda mobilfoton).
+Läs av ALL text på kvittot och extrahera:
+- vendor: exakt butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}). Skriv ALDRIG "null" eller "Okänd" om du kan se butiksnamnet eller loggan.
+- desc: kort svensk beskrivning av vad som köpts (t.ex. "Bomullssockor och byxor" eller "Kjol"). Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym".
+- gross: totalt belopp inkl. moms som nummer (negativt om det är en ren retur/återbetalning).
+- vat: momsbelopp som nummer (om det inte står explicit, räkna ut 25% moms: gross * 0.2).
+- currency: t.ex. "SEK"
+- date: "YYYY-MM-DD"
+- receiptId: kvittonummer om synligt, annars ""
+
+Svara ENDAST med ett rent JSON-objekt:
+{"vendor": "...", "desc": "...", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`;
 
       const payload = {
         contents: [{
@@ -816,25 +894,12 @@ Returnera ENDAST giltig JSON.`;
           ]
         }],
         generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              vendor: { type: 'STRING' },
-              desc: { type: 'STRING' },
-              gross: { type: 'NUMBER' },
-              vat: { type: 'NUMBER' },
-              currency: { type: 'STRING' },
-              date: { type: 'STRING' },
-              receiptId: { type: 'STRING' }
-            }
-          }
+          temperature: 0.1
         }
       };
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
       let res;
       try {
         res = await fetch(apiUrl, {
@@ -845,7 +910,7 @@ Returnera ENDAST giltig JSON.`;
         });
       } catch (err) {
         if (err && err.name === 'AbortError') {
-          throw new Error('Timeout (25s)');
+          throw new Error('Timeout (30s)');
         }
         throw err;
       } finally {
@@ -861,8 +926,14 @@ Returnera ENDAST giltig JSON.`;
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : (rawText || '{}'));
+      let parsed = {};
+      try {
+        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : (rawText || '{}'));
+      } catch (e) {
+        console.warn('Kunde inte tolka JSON från Gemini:', rawText);
+      }
 
+      parsed.vendor = cleanVendorString(parsed.vendor);
       if (!parsed.vendor || !Number(parsed.gross)) {
         console.warn('Gemini råsvar (ofullständigt):', rawText);
       }
@@ -902,9 +973,7 @@ Returnera ENDAST giltig JSON.`;
         return;
       }
 
-      const usedVendors = Array.from(new Set(
-        prj.rows.map(r => r.vendor).filter(Boolean).concat(KNOWN_VENDORS)
-      ));
+      const usedVendors = getAllKnownVendors(prj);
 
       row.status = 'Läser av...';
       render();
@@ -912,16 +981,16 @@ Returnera ENDAST giltig JSON.`;
       try {
         let parsed = await callGeminiVision(cached, usedVendors, false);
 
-        const missingCore = !parsed.vendor || !parsed.vendor.trim() || !parsed.desc || !parsed.desc.trim();
+        const missingCore = !parsed.vendor || !parsed.desc || !parsed.desc.trim() || !(Number(parsed.gross) !== 0);
         if (missingCore) {
           row.status = 'Läser av (steg 2)...';
           render();
           const retry = await callGeminiVision(cached, usedVendors, true);
           parsed = {
             vendor: retry.vendor || parsed.vendor || '',
-            desc: retry.desc || parsed.desc || '',
-            gross: (typeof retry.gross === 'number' && !Number.isNaN(retry.gross)) ? retry.gross : parsed.gross,
-            vat: (typeof retry.vat === 'number' && !Number.isNaN(retry.vat)) ? retry.vat : parsed.vat,
+            desc: (retry.desc && retry.desc.trim()) || (parsed.desc && parsed.desc.trim()) || '',
+            gross: (Number(retry.gross) !== 0 && !Number.isNaN(Number(retry.gross))) ? Number(retry.gross) : Number(parsed.gross) || 0,
+            vat: (Number(retry.vat) !== 0 && !Number.isNaN(Number(retry.vat))) ? Number(retry.vat) : Number(parsed.vat) || 0,
             currency: retry.currency || parsed.currency || 'SEK',
             date: retry.date || parsed.date || '',
             receiptId: retry.receiptId || parsed.receiptId || ''
@@ -932,10 +1001,10 @@ Returnera ENDAST giltig JSON.`;
         }
 
         const cand = {
-          vendor: (parsed.vendor || '').trim(),
+          vendor: cleanVendorString(parsed.vendor),
           desc: (parsed.desc || '').trim() || 'Kostym',
-          gross: Number.isFinite(Number(parsed.gross)) ? roundInt(parsed.gross) : '',
-          vat: Number.isFinite(Number(parsed.vat)) ? roundInt(parsed.vat) : '',
+          gross: Number.isFinite(Number(parsed.gross)) && Number(parsed.gross) !== 0 ? roundInt(parsed.gross) : '',
+          vat: Number.isFinite(Number(parsed.vat)) && Number(parsed.vat) !== 0 ? roundInt(parsed.vat) : '',
           currency: parsed.currency || 'SEK',
           date: parsed.date || '',
           receiptId: (parsed.receiptId || '').trim()
@@ -957,6 +1026,7 @@ Returnera ENDAST giltig JSON.`;
         row.currency = cand.currency;
         row.date = cand.date;
         row.receiptId = cand.receiptId;
+        if (cand.vendor) registerVendor(cand.vendor);
 
         saveState();
         render();
@@ -1343,6 +1413,25 @@ Returnera ENDAST giltig JSON.`;
       syncVal('metaApiKey', getStoredApiKey());
       updateApiKeyStatus();
 
+      // Datalist & leverantörsregister
+      const registry = getVendorRegistry();
+      const allVendors = getAllKnownVendors(prj);
+      const datalist = document.getElementById('vendorDatalist');
+      if (datalist) {
+        datalist.innerHTML = allVendors.map(v => `<option value="${v.replace(/"/g, '&quot;')}">`).join('');
+      }
+      const regCount = document.getElementById('vendorRegistryCount');
+      if (regCount) regCount.textContent = `${registry.length} sparade`;
+      const regList = document.getElementById('vendorRegistryList');
+      if (regList) {
+        regList.innerHTML = registry.map(v => `
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs border border-[var(--line)] bg-[var(--surface-2)]">
+            <span>${v}</span>
+            <button type="button" data-remove-vendor="${v.replace(/"/g, '&quot;')}" class="text-[var(--muted)] hover:text-[var(--err-text)] leading-none">×</button>
+          </span>
+        `).join('');
+      }
+
       const metaStatus = document.getElementById('metaBudgetStatus');
       if (budgetVal > 0) {
         metaStatus.textContent = `Kvar: ${fmtKr(remain)} (${Math.max(0, 100 - pct)}%)`;
@@ -1533,6 +1622,30 @@ Returnera ENDAST giltig JSON.`;
       bindField('fDate', 'date');
       bindField('fReceiptId', 'receiptId');
 
+      document.getElementById('fVendor').addEventListener('blur', (e) => {
+        if (e.target.value.trim()) {
+          registerVendor(e.target.value);
+          render();
+        }
+      });
+
+      document.getElementById('btnAddVendor').addEventListener('click', () => {
+        const inp = document.getElementById('newVendorInput');
+        const val = inp.value.trim();
+        if (!val) return;
+        registerVendor(val);
+        inp.value = '';
+        render();
+        showToast(`"${val}" tillagd i leverantörsregistret.`);
+      });
+
+      document.getElementById('newVendorInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('btnAddVendor').click();
+        }
+      });
+
       document.getElementById('fVatRate').addEventListener('change', (e) => {
         const row = currentProject().rows[state.activeRowIndex];
         row.vatRate = e.target.value;
@@ -1544,6 +1657,11 @@ Returnera ENDAST giltig JSON.`;
       });
 
       document.addEventListener('click', (e) => {
+        const rmVendor = e.target.closest('[data-remove-vendor]');
+        if (rmVendor) {
+          removeVendorFromRegistry(rmVendor.dataset.removeVendor);
+          return;
+        }
         const delBtn = e.target.closest('[data-delete-row]');
         if (delBtn) {
           e.stopPropagation();
