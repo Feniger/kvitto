@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v1.9 · 2026-12-21';
+    const APP_VERSION = 'v2.0 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -888,6 +888,39 @@
 
     let cachedAvailableModels = null;
 
+    function filterAndSortVisionModels(models) {
+      const badKeywords = [
+        'embedding', 'imagen', 'tts', 'audio', 'live',
+        'robotics', 'computer-use', 'veo', 'lyria', 'gemma', 'image-generation', 'exp-image'
+      ];
+      const usable = (models || [])
+        .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map(m => (m.name || '').replace(/^models\//, ''))
+        .filter(name => {
+          const n = name.toLowerCase();
+          return n.includes('gemini') && !badKeywords.some(k => n.includes(k));
+        });
+
+      usable.sort((a, b) => {
+        const score = (n) => {
+          const l = n.toLowerCase();
+          if (l === 'gemini-2.5-flash') return 0;
+          if (l === 'gemini-2.0-flash') return 1;
+          if (l === 'gemini-2.5-flash-lite') return 2;
+          if (l === 'gemini-2.0-flash-lite') return 3;
+          if (l === 'gemini-1.5-flash') return 4;
+          if (l.includes('2.5-flash')) return 5;
+          if (l.includes('2.0-flash')) return 6;
+          if (l.includes('flash')) return 7;
+          if (l.includes('2.5-pro')) return 8;
+          if (l.includes('pro')) return 9;
+          return 10;
+        };
+        return score(a) - score(b);
+      });
+      return usable;
+    }
+
     async function getCandidateModels(apiKey) {
       if (cachedAvailableModels && cachedAvailableModels.length) return cachedAvailableModels;
       const defaults = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
@@ -895,27 +928,11 @@
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
         if (res.ok) {
           const data = await res.json();
-          const usable = (data.models || [])
-            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-            .map(m => (m.name || '').replace(/^models\//, ''))
-            .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('imagen'));
-
-          // Prioritera flash-modeller som stödjer vision
-          usable.sort((a, b) => {
-            const score = (n) => {
-              if (n === 'gemini-2.5-flash') return 0;
-              if (n === 'gemini-2.0-flash') return 1;
-              if (n.includes('flash') && !n.includes('lite')) return 2;
-              if (n.includes('flash')) return 3;
-              if (n.includes('pro')) return 4;
-              return 5;
-            };
-            return score(a) - score(b);
-          });
+          const usable = filterAndSortVisionModels(data.models);
 
           if (usable.length) {
             cachedAvailableModels = usable;
-            console.log('Tillgängliga Gemini-modeller:', usable);
+            console.log('Tillgängliga Gemini-modeller (vision):', usable);
             return usable;
           }
         }
@@ -1969,12 +1986,10 @@ Svara ENDAST med ett rent JSON-objekt:
             return;
           }
           const data = await res.json();
-          const usable = (data.models || [])
-            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-            .map(m => (m.name || '').replace(/^models\//, ''));
-          const first = usable.find(n => n.includes('flash')) || usable[0] || 'okänd';
+          const usable = filterAndSortVisionModels(data.models);
+          const first = usable[0] || 'okänd';
           cachedAvailableModels = null;
-          out.textContent = `✓ Fungerar! Hittade ${usable.length} modeller (bästa: ${first}).`;
+          out.textContent = `✓ Fungerar! Hittade ${usable.length} bildmodeller (bästa: ${first}).`;
           out.style.color = 'var(--ok-text)';
         } catch (err) {
           out.textContent = `✕ Nätverksfel: ${err.message}`;
