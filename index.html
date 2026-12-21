@@ -100,8 +100,8 @@
         <div class="flex items-center gap-3 min-w-0">
           <!-- Tydlig projektväljare / dropdown-knapp -->
           <div class="relative flex items-center border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
-            <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none hidden sm:inline">
-              Byt projekt
+            <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none">
+              <span class="sm:hidden">Projekt</span><span class="hidden sm:inline">Byt projekt</span>
             </span>
             <div class="relative flex items-center">
               <select id="projectSelect" title="Byt projekt"
@@ -112,19 +112,10 @@
               </svg>
             </div>
           </div>
-          <span class="app-version-badge px-2 py-1 text-[11px] font-mono font-semibold border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)] whitespace-nowrap"></span>
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3">
           <span id="saveIndicator" class="text-xs text-[var(--muted)] hidden sm:inline"></span>
-          <button type="button" id="btnThemeToggle"
-            class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-[var(--text)]">
-            Ljust läge
-          </button>
-          <button type="button" id="btnNewProject"
-            class="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
-            + Nytt projekt
-          </button>
         </div>
       </div>
 
@@ -146,168 +137,160 @@
       </nav>
     </header>
 
-    <!-- FLIK: STATUS -->
+    <!-- v3.0 FLIK: STATUS (hem) -->
     <section id="tab-status" class="tab-panel hidden space-y-4">
-      <!-- Projektbudget (Full bredd, tydlig hierarki) -->
-      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <h2 class="text-lg font-semibold">Projektbudget</h2>
-          <div class="inline-flex border border-[var(--line)]">
-            <button type="button" id="basisGross" class="px-3 py-1.5 text-xs font-medium">Inkl. moms</button>
-            <button type="button" id="basisNet" class="px-3 py-1.5 text-xs font-medium border-l border-[var(--line)]">Exkl. moms</button>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div id="budgetRemainCard" class="p-4 sm:p-5 border border-[var(--line)] bg-[var(--surface)]">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs text-[var(--muted)]">Budget kvar</span>
+            <div class="inline-flex border border-[var(--line)]">
+              <button type="button" id="basisGross" class="px-2 py-0.5 text-[11px] font-medium">Inkl.</button>
+              <button type="button" id="basisNet" class="px-2 py-0.5 text-[11px] font-medium border-l border-[var(--line)]">Exkl.</button>
+            </div>
           </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-          <!-- 1. KVAR AV BUDGET -->
-          <div id="budgetRemainCard" class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
-            <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Kvar av budget</div>
+          <div class="flex flex-wrap items-baseline gap-x-2">
             <div id="budgetRemainVal" class="text-3xl font-bold tabular-nums">0 kr</div>
-            <div id="budgetRemainSub" class="text-xs mt-1 text-[var(--muted)]">–</div>
+            <span id="budgetOfTotal" class="text-sm text-[var(--muted)] tabular-nums"></span>
           </div>
-
-          <!-- 2. FÖRBRUKAT -->
-          <div class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
-            <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Förbrukat</div>
-            <div id="budgetSpentVal" class="text-3xl font-bold tabular-nums">0 kr</div>
-            <div id="budgetSpentSub" class="text-xs mt-1 text-[var(--muted)]">Av totalbudget</div>
+          <div class="w-full h-1.5 mt-2 bg-[var(--surface-2)] overflow-hidden">
+            <div id="budgetBarFill" class="h-full transition-all duration-300" style="width: 0%; background: var(--ok-line);"></div>
           </div>
-
-          <!-- 3. TOTALBUDGET -->
-          <div class="p-4 border border-[var(--line)] bg-[var(--surface-2)]">
-            <label for="statusBudgetInput" class="block text-xs uppercase tracking-wider text-[var(--muted)] mb-2">Totalbudget (SEK)</label>
-            <input type="number" id="statusBudgetInput" step="1" min="0"
-              class="w-full px-3 py-2 text-2xl font-bold tabular-nums" placeholder="0" />
+          <div class="flex justify-between text-[11px] text-[var(--muted)] mt-1.5">
+            <span id="budgetRemainSub">–</span><span id="budgetBarRight">0% förbrukat</span>
           </div>
+          <span id="budgetBarLeft" class="hidden"></span>
+          <div id="budgetCatRemain" class="hidden mt-3 pt-3 border-t border-[var(--line)] space-y-1.5"></div>
+          <label class="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+            <span>Totalbudget</span>
+            <span class="flex items-center gap-1"><input type="number" id="statusBudgetInput" step="1" min="0" placeholder="0"
+              class="w-28 px-2 py-1 text-right text-sm font-semibold tabular-nums" /> kr</span>
+          </label>
         </div>
-
-        <!-- Förloppsstapel -->
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <span id="budgetBarLeft" class="font-medium text-[var(--muted)]">0 kr kvar</span>
-          <span id="budgetBarRight" class="text-[var(--muted)]">0% förbrukat</span>
+        <div class="hidden sm:block p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)]">
+          <div class="text-xs text-[var(--muted)] mb-1">Förbrukat</div>
+          <div id="budgetSpentVal" class="text-3xl font-bold tabular-nums">0 kr</div>
+          <div id="budgetSpentSub" class="text-[11px] mt-2 text-[var(--muted)]">Inkl. moms</div>
+          <div id="statusVatLine" class="text-[11px] text-[var(--muted)]"></div>
         </div>
-        <div class="w-full h-3 bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-          <div id="budgetBarFill" class="h-full transition-all duration-300" style="width: 0%; background: var(--ok-line);"></div>
+        <div class="hidden sm:block p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)]">
+          <div class="text-xs text-[var(--muted)] mb-1">Handkassa</div>
+          <div id="statusPettyVal" class="text-3xl font-bold tabular-nums">0 kr</div>
+          <div class="text-[11px] mt-2 text-[var(--muted)]">Ändras under Projekt</div>
+          <input type="number" id="statusPettyInput" class="hidden" tabindex="-1" aria-hidden="true" />
         </div>
-      </div>
-
-      <!-- Avstämning (Under Projektbudget, större och tydligare) -->
-      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
-        <h2 class="text-lg font-semibold mb-4">Avstämning</h2>
-        <div class="space-y-3 text-base">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
-            <label for="statusPettyInput" class="text-[var(--muted)]">Handkassa (SEK)</label>
-            <input type="number" id="statusPettyInput" step="1" min="0"
-              class="w-44 px-3 py-1.5 text-right text-lg font-semibold tabular-nums" placeholder="0" />
+        <div id="recBalanceCard" class="p-4 sm:p-5 border border-[var(--line)] bg-[var(--surface)]">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+            <div id="recBalanceLabel" class="text-sm sm:text-xs">Att betala / få tillbaka</div>
+            <div id="recBalanceVal" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
           </div>
-          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
-            <span class="text-[var(--muted)]">Redovisade kvitton (ink. moms)</span>
-            <span id="recGrossVal" class="text-lg font-semibold tabular-nums">0 kr</span>
-          </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span id="recBalanceLabel" class="font-semibold text-lg">Att betala / få tillbaka</span>
-            <span id="recBalanceVal" class="text-2xl font-bold tabular-nums">0 kr</span>
-          </div>
+          <div id="recBalanceSub" class="text-[11px] mt-2 text-[var(--muted)]">Handkassa <span id="recPettyVal">0 kr</span> · utlägg <span id="recGrossVal">0 kr</span></div>
         </div>
       </div>
 
-      <!-- Exportknappar -->
-      <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-wrap items-center gap-3 no-print">
-        <button type="button" id="btnExportCsv"
-          class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
-          Exportera CSV
-        </button>
-        <button type="button" id="btnExportJson"
-          class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
-          Spara JSON
-        </button>
-        <button type="button" id="btnExportPdfStatus"
-          class="ml-auto px-5 py-2.5 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
-          Skriv ut / PDF
-        </button>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 flex flex-col gap-4">
+          <div id="todoCard" class="order-2 lg:order-1 bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold">Att göra</h2>
+              <div id="todoText" class="text-sm text-[var(--muted)] mt-0.5">–</div>
+            </div>
+            <button type="button" id="btnGoReview" class="px-4 py-2.5 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Granska nu →</button>
+          </div>
+          <div class="order-1 lg:order-2 bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+              <h2 class="text-base font-semibold">Sammanställning <span class="text-xs font-normal text-[var(--muted)]">· förbrukat av budget</span></h2>
+              <span id="categoryMeta" class="text-xs text-[var(--muted)]"></span>
+            </div>
+            <div id="categoryList" class="space-y-3"></div>
+            <div class="mt-5 pt-4 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[var(--muted)]">
+              <div>Period<div id="factPeriod" class="text-sm text-[var(--text)] mt-0.5">–</div></div>
+              <div>Redovisas av<div id="factName" class="text-sm text-[var(--text)] mt-0.5">–</div></div>
+              <div>Utbetalning till<div id="factPayout" class="text-sm text-[var(--text)] mt-0.5">–</div></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="lg:col-span-4 space-y-4 no-print">
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col gap-2.5">
+            <h2 class="text-base font-semibold">Skicka redovisningen</h2>
+            <button type="button" id="btnShareMail" class="px-4 py-3.5 text-base sm:text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Skicka med mejl</button>
+            <button type="button" id="btnShareSms" class="px-4 py-3 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Skicka som SMS</button>
+            <div id="shareHint" class="text-[11px] text-[var(--muted)]"></div>
+            <details id="moreExport" class="mt-1">
+              <summary class="text-xs underline cursor-pointer text-[var(--accent)]">Fler sätt: PDF, CSV, skriv ut</summary>
+              <div class="flex flex-col gap-2.5 mt-3">
+                <div id="pdfStatusText" class="text-xs text-[var(--muted)]">Sammanställning med kvittobilder</div>
+                <button type="button" id="btnLogPdf" class="px-4 py-3 text-sm font-semibold border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-left">Ladda ner samlings-PDF</button>
+                <button type="button" id="btnExportPdfStatus" class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-left">Skriv ut</button>
+                <button type="button" id="btnExportCsv" class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-left">Ladda ner CSV</button>
+              </div>
+            </details>
+            <div id="exportWarning" class="text-xs text-[var(--warn-text)]"></div>
+          </div>
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-2">
+            <span class="text-sm text-[var(--muted)]">Backup</span>
+            <div class="flex gap-2">
+              <button type="button" id="btnExportJson" class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Spara backup</button>
+              <button type="button" id="btnImportJson" class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Importera</button>
+              <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <!-- FLIK: KVITTON -->
+    <!-- v3.0 FLIK: KVITTON (läs in + granska) -->
     <section id="tab-receipts" class="tab-panel space-y-4">
-      <!-- KPI-kort (Inga decimaler) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
-          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Kvitton</div>
-          <div id="kpiCount" class="text-2xl sm:text-3xl font-bold tabular-nums">0</div>
-        </div>
-        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
-          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Inkl. moms</div>
-          <div id="kpiGross" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
-        </div>
-        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
-          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Moms</div>
-          <div id="kpiVat" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
-        </div>
-        <div class="bg-[var(--surface)] border border-[var(--line)] p-4">
-          <div class="text-xs uppercase tracking-wider text-[var(--muted)] mb-1">Exkl. moms</div>
-          <div id="kpiNet" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
-        </div>
-      </div>
-
-      <!-- Arbetsyta: Underlag + Granskning -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Vänster: Underlag -->
-        <aside class="lg:col-span-4 bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-3">
-          <h2 class="text-base font-semibold">Underlag</h2>
-
-          <!-- Dra-och-släpp / Välj filer -->
-          <div id="dropZone"
-            class="border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-5 text-center cursor-pointer hover:border-[var(--accent)] transition-colors">
-            <div class="text-[var(--accent)] text-xl mb-1">↑</div>
-            <div class="text-sm font-medium">Välj eller dra hit filer</div>
-            <div class="text-xs text-[var(--muted)] mt-0.5">PDF, JPG, PNG, WEBP, HEIC</div>
+        <aside class="lg:col-span-4 flex flex-col gap-4">
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-3">
+            <div id="dropZone"
+              class="border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-5 text-center cursor-pointer hover:border-[var(--accent)] transition-colors">
+              <div class="text-sm font-semibold">Släpp kvitton här eller klicka</div>
+              <div class="text-xs text-[var(--muted)] mt-0.5">JPG, PNG, HEIC eller PDF · läses av direkt</div>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,image/*,application/pdf" multiple class="hidden" />
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btnTakePhoto" class="py-3 px-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold">Ta foto</button>
+              <button type="button" id="btnAddManual" class="py-3 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">+ Manuellt</button>
+            </div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              <button type="button" id="btnOcrSingle" class="text-[var(--accent)] hover:underline">Läs av valt kvitto igen</button>
+              <button type="button" id="btnOcrBatch" class="text-[var(--accent)] hover:underline">Läs av alla olästa</button>
+            </div>
+            <div id="batchProgress" class="hidden text-xs text-[var(--muted)]"></div>
           </div>
 
-          <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,image/*,application/pdf" multiple class="hidden" />
-          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
-
-          <div class="grid grid-cols-1 gap-2">
-            <button type="button" id="btnTakePhoto"
-              class="w-full py-2.5 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">
-              Ta foto
-            </button>
-            <button type="button" id="btnOcrSingle"
-              class="w-full py-2.5 px-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium">
-              Läs av kvitto
-            </button>
-            <button type="button" id="btnOcrBatch"
-              class="w-full py-2.5 px-3 border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-sm font-medium">
-              Läs av alla uppladdade
-            </button>
-            <button type="button" id="btnAddManual"
-              class="w-full py-2 px-3 border border-[var(--line)] bg-transparent hover:bg-[var(--surface-2)] text-sm font-medium">
-              + Lägg till manuellt
-            </button>
+          <div class="bg-[var(--surface)] border border-[var(--line)] flex flex-col min-h-0">
+            <div id="queueFilters" class="flex flex-wrap gap-1.5 p-3 border-b border-[var(--line)]"></div>
+            <div id="fileList" class="max-h-[60vh] overflow-y-auto"></div>
           </div>
-          <div id="batchProgress" class="hidden text-xs text-[var(--muted)]"></div>
-
-          <!-- Lista över uppladdade underlag -->
-          <div id="fileList" class="mt-1 space-y-2 max-h-72 overflow-y-auto"></div>
         </aside>
 
-        <!-- Höger: Granskning -->
-        <div class="lg:col-span-8 bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <h2 class="text-base font-semibold">Granskning</h2>
+        <div class="lg:col-span-8 bg-[var(--surface)] border border-[var(--line)] flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-[var(--line)]">
+            <div class="flex items-baseline gap-3 min-w-0">
+              <h2 class="text-base font-semibold whitespace-nowrap">Granska kvitto</h2>
               <span id="reviewRowLabel" class="text-xs text-[var(--muted)] tabular-nums">Rad 1 / 32</span>
             </div>
-
-            <!-- Filrubrik -->
-            <div class="flex items-center justify-between px-3 py-2 bg-[var(--surface-2)] border border-[var(--line)] mb-4">
-              <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate">Ingen fil vald</span>
-              <button type="button" id="btnClearActiveRow" title="Rensa rad"
-                class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-2">✕</button>
+            <span id="reviewStatusChip" class="text-[11px] font-semibold px-2 py-1 bg-[var(--surface-2)] text-[var(--muted)]"></span>
+          </div>
+          <div class="flex items-center justify-between px-4 sm:px-5 py-2 border-b border-[var(--line)]">
+            <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate">Ingen fil vald</span>
+            <button type="button" id="btnClearActiveRow" title="Ta bort raden"
+              class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-2">Ta bort ✕</button>
+          </div>
+          <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-5 flex-1">
+            <div class="md:col-span-4">
+              <div id="reviewImageBox" class="bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center min-h-[220px] md:min-h-[360px] overflow-hidden">
+                <img id="reviewImage" alt="Kvittobild" class="hidden max-w-full max-h-[480px] object-contain cursor-zoom-in" />
+                <span id="reviewImageEmpty" class="text-xs text-[var(--muted)] p-4 text-center">Ingen bild</span>
+              </div>
             </div>
-
+            <div class="md:col-span-8">
             <!-- Fält -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
                 <label for="fVendor" class="block text-xs font-medium text-[var(--muted)] mb-1">Leverantör</label>
                 <input type="text" id="fVendor" list="vendorDatalist" placeholder="t.ex. H&M, COS, Zara" class="w-full px-3 py-2 text-sm" />
@@ -315,7 +298,9 @@
               </div>
               <div>
                 <label for="fDesc" class="block text-xs font-medium text-[var(--muted)] mb-1">Beskrivning</label>
-                <input type="text" id="fDesc" placeholder="Beskrivning (annars Kostym)" class="w-full px-3 py-2 text-sm" />
+                <input type="text" id="fDesc" list="descDatalist" placeholder="Beskrivning (annars Kostym)" class="w-full px-3 py-2 text-sm" />
+                <datalist id="descDatalist"></datalist>
+                <div id="descQuickPick" class="flex flex-wrap gap-1 mt-1.5"></div>
               </div>
               <div>
                 <label for="fAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Konto</label>
@@ -323,7 +308,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
                 <label for="fGross" class="block text-xs font-medium text-[var(--muted)] mb-1">Belopp inkl. moms</label>
                 <input type="number" id="fGross" step="1" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums" />
@@ -347,7 +332,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <div>
                 <label for="fCurrency" class="block text-xs font-medium text-[var(--muted)] mb-1">Valuta</label>
                 <select id="fCurrency" class="w-full px-3 py-2 text-sm">
@@ -370,99 +355,126 @@
             </div>
 
             <div id="reviewWarning" class="text-xs text-[var(--warn-text)] min-h-[1rem]"></div>
-          </div>
-
-          <!-- Samlings-PDF -->
-          <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-semibold">Samlings-PDF</div>
-              <div id="pdfStatusText" class="text-xs text-[var(--muted)]">Redo att exportera sammanställning med bilagor</div>
             </div>
-            <button type="button" id="btnLogPdf"
-              class="px-4 py-2.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium">
-              Exportera samlings-PDF
-            </button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-[var(--line)] no-print">
+            <button type="button" id="btnPrevRow" class="px-4 py-2.5 text-sm border border-[var(--line)] hover:bg-[var(--surface-2)]">← Föregående</button>
+            <button type="button" id="btnApproveNext" class="px-5 py-3 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Godkänn &amp; nästa →</button>
           </div>
         </div>
       </div>
 
-      <!-- Kvittolista (1–32) -->
-      <div class="bg-[var(--surface)] border border-[var(--line)] overflow-x-auto">
-        <table class="w-full text-sm border-collapse min-w-[720px]">
-          <thead>
-            <tr class="bg-[var(--surface-2)] border-b border-[var(--line)] text-xs uppercase tracking-wider text-[var(--muted)] text-left">
-              <th class="py-2.5 px-3 w-10">#</th>
-              <th class="py-2.5 px-3">Leverantör</th>
-              <th class="py-2.5 px-3">Beskrivning</th>
-              <th class="py-2.5 px-3 w-24">Konto</th>
-              <th class="py-2.5 px-3 text-right w-28">Ink. moms</th>
-              <th class="py-2.5 px-3 text-right w-24">Moms</th>
-              <th class="py-2.5 px-3 text-right w-28">Exkl. moms</th>
-              <th class="py-2.5 px-3 w-28">Status</th>
-              <th class="py-2.5 px-3 text-right w-28">Åtgärd</th>
-            </tr>
-          </thead>
-          <tbody id="receiptsTableBody" class="divide-y divide-[var(--line)]"></tbody>
-        </table>
-      </div>
+      <details class="bg-[var(--surface)] border border-[var(--line)]">
+        <summary class="px-4 py-3 text-sm font-semibold cursor-pointer select-none">Alla rader 1–32 (tabell)</summary>
+        <div class="overflow-x-auto border-t border-[var(--line)]">
+          <table class="w-full text-sm border-collapse min-w-[720px]">
+            <thead>
+              <tr class="bg-[var(--surface-2)] border-b border-[var(--line)] text-xs uppercase tracking-wider text-[var(--muted)] text-left">
+                <th class="py-2.5 px-3 w-10">#</th>
+                <th class="py-2.5 px-3">Leverantör</th>
+                <th class="py-2.5 px-3">Beskrivning</th>
+                <th class="py-2.5 px-3 w-24">Konto</th>
+                <th class="py-2.5 px-3 text-right w-28">Ink. moms</th>
+                <th class="py-2.5 px-3 text-right w-24">Moms</th>
+                <th class="py-2.5 px-3 text-right w-28">Exkl. moms</th>
+                <th class="py-2.5 px-3 w-28">Status</th>
+                <th class="py-2.5 px-3 text-right w-28">Åtgärd</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsTableBody" class="divide-y divide-[var(--line)]"></tbody>
+          </table>
+        </div>
+      </details>
     </section>
 
-    <!-- FLIK: PROJEKT -->
+    <!-- v3.0 FLIK: PROJEKT -->
     <section id="tab-project" class="tab-panel hidden">
-      <div class="bg-[var(--surface)] border border-[var(--line)] p-5 sm:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
-          <h2 class="text-lg font-semibold">Projektuppgifter</h2>
-          <span class="app-version-badge px-2 py-1 text-xs font-mono font-semibold border border-[var(--line)] bg-[var(--surface-2)] text-[var(--muted)]"></span>
-        </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <aside class="lg:col-span-3 bg-[var(--surface)] border border-[var(--line)] flex flex-col">
+          <div class="px-4 py-3 text-xs font-semibold tracking-wider text-[var(--muted)] border-b border-[var(--line)]">MINA PROJEKT</div>
+          <div id="projectList"></div>
+          <div class="p-4 mt-auto">
+            <button type="button" id="btnNewProject" class="w-full py-3 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">+ Nytt projekt</button>
+          </div>
+        </aside>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
-          <div>
-            <label for="metaProject" class="block text-xs font-medium text-[var(--muted)] mb-1">Projekt</label>
-            <input type="text" id="metaProject" class="w-full px-3 py-2 text-sm" placeholder="Projektnamn" />
-          </div>
-          <div>
-            <label for="metaName" class="block text-xs font-medium text-[var(--muted)] mb-1">Namn</label>
-            <input type="text" id="metaName" class="w-full px-3 py-2 text-sm" placeholder="Ditt namn" />
-          </div>
-          <div>
-            <label for="metaPeriod" class="block text-xs font-medium text-[var(--muted)] mb-1">Period</label>
-            <input type="text" id="metaPeriod" class="w-full px-3 py-2 text-sm" placeholder="t.ex. Dec 2026" />
-          </div>
-
-          <div>
-            <label for="metaBank" class="block text-xs font-medium text-[var(--muted)] mb-1">Bank</label>
-            <input type="text" id="metaBank" class="w-full px-3 py-2 text-sm" placeholder="t.ex. SEB" />
-          </div>
-          <div>
-            <label for="metaAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Clearing & konto</label>
-            <input type="text" id="metaAccount" class="w-full px-3 py-2 text-sm" placeholder="XXXX-XXXXXXX" />
-          </div>
-          <div>
-            <label for="metaPetty" class="block text-xs font-medium text-[var(--muted)] mb-1">Handkassa (SEK)</label>
-            <input type="number" id="metaPetty" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
-          </div>
-
-          <div>
-            <label for="metaBudget" class="block text-xs font-medium text-[var(--muted)] mb-1">Totalbudget (SEK)</label>
-            <input type="number" id="metaBudget" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
-          </div>
-          <div>
-            <label for="metaBudgetBasis" class="block text-xs font-medium text-[var(--muted)] mb-1">Budget beräknas</label>
-            <select id="metaBudgetBasis" class="w-full px-3 py-2 text-sm">
-              <option value="gross">Inkl. moms</option>
-              <option value="net">Exkl. moms</option>
-            </select>
-          </div>
-          <div>
-            <div class="text-xs font-medium text-[var(--muted)] mb-1">Budgetstatus</div>
-            <div id="metaBudgetStatus" class="w-full px-3 py-2 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)]">–</div>
+        <div class="lg:col-span-9 space-y-4">
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+            <h2 class="text-base font-semibold mb-4">Projekt och redovisning</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label for="metaProject" class="block text-xs font-medium text-[var(--muted)] mb-1">Projektnamn</label>
+                <input type="text" id="metaProject" class="w-full px-3 py-2 text-sm" placeholder="Projektnamn" />
+              </div>
+              <div>
+                <label for="metaName" class="block text-xs font-medium text-[var(--muted)] mb-1">Redovisas av</label>
+                <input type="text" id="metaName" class="w-full px-3 py-2 text-sm" placeholder="Ditt namn" />
+              </div>
+              <div>
+                <label for="metaPeriod" class="block text-xs font-medium text-[var(--muted)] mb-1">Period</label>
+                <input type="text" id="metaPeriod" class="w-full px-3 py-2 text-sm" placeholder="t.ex. Dec 2026" />
+              </div>
+              <div>
+                <label for="metaBudget" class="block text-xs font-medium text-[var(--muted)] mb-1">Totalbudget (SEK)</label>
+                <input type="number" id="metaBudget" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
+              </div>
+              <div>
+                <label for="metaBudgetBasis" class="block text-xs font-medium text-[var(--muted)] mb-1">Budget räknas</label>
+                <select id="metaBudgetBasis" class="w-full px-3 py-2 text-sm">
+                  <option value="gross">Inkl. moms</option>
+                  <option value="net">Exkl. moms</option>
+                </select>
+              </div>
+              <div>
+                <label for="metaPetty" class="block text-xs font-medium text-[var(--muted)] mb-1">Handkassa (SEK)</label>
+                <input type="number" id="metaPetty" step="1" min="0" class="w-full px-3 py-2 text-sm tabular-nums" placeholder="0" />
+              </div>
+              <div class="md:col-span-3">
+                <div class="text-xs font-medium text-[var(--muted)] mb-1">Budgetstatus</div>
+                <div id="metaBudgetStatus" class="w-full px-3 py-2 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)]">–</div>
+              </div>
+            </div>
           </div>
 
-          <div class="md:col-span-3">
-            <label for="metaRepayTo" class="block text-xs font-medium text-[var(--muted)] mb-1">Ev. överskott återbetalas till</label>
-            <input type="text" id="metaRepayTo" class="w-full px-3 py-2 text-sm" placeholder="Konto / Swish / märkning" />
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h2 class="text-base font-semibold">Budget per kategori</h2>
+              <span class="text-xs text-[var(--muted)]">Valfritt · t.ex. transport, bud, rekvisita</span>
+            </div>
+            <div id="catBudgetList" class="space-y-2"></div>
+            <datalist id="catBudgetOptions"></datalist>
+            <button type="button" id="btnAddCatBudget" class="mt-3 px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">+ Lägg till kategoribudget</button>
           </div>
 
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+            <h2 class="text-base font-semibold mb-4">Utbetalning och mottagare</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label for="metaBank" class="block text-xs font-medium text-[var(--muted)] mb-1">Bank</label>
+                <input type="text" id="metaBank" class="w-full px-3 py-2 text-sm" placeholder="t.ex. SEB" />
+              </div>
+              <div>
+                <label for="metaAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Clearing &amp; konto</label>
+                <input type="text" id="metaAccount" class="w-full px-3 py-2 text-sm" placeholder="XXXX-XXXXXXX" />
+              </div>
+              <div>
+                <label for="metaRepayTo" class="block text-xs font-medium text-[var(--muted)] mb-1">Ev. överskott återbetalas till</label>
+                <input type="text" id="metaRepayTo" class="w-full px-3 py-2 text-sm" placeholder="Konto / Swish / märkning" />
+              </div>
+              <div class="md:col-span-2">
+                <label for="metaShareEmail" class="block text-xs font-medium text-[var(--muted)] mb-1">Redovisningen skickas till (mejl)</label>
+                <input type="email" id="metaShareEmail" class="w-full px-3 py-2 text-sm" placeholder="ekonomi@foretag.se" />
+              </div>
+              <div>
+                <label for="metaSharePhone" class="block text-xs font-medium text-[var(--muted)] mb-1">eller SMS till</label>
+                <input type="tel" id="metaSharePhone" class="w-full px-3 py-2 text-sm" placeholder="070-…" />
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+            <h2 class="text-base font-semibold mb-1">Inställningar</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- API-nyckel (OpenAI sk-... eller Gemini AIza...) -->
           <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -489,10 +501,9 @@
             </div>
             <div id="apiKeyTestResult" class="text-[11px] font-medium mt-1 min-h-[1rem]"></div>
             <p class="text-[11px] text-[var(--muted)] mt-1">
-              Rekommenderas: <strong>OpenAI API-nyckel</strong> (<code>sk-...</code>, använder <code>gpt-4o-mini</code>). Om API-nyckel saknas eller avläsningen misslyckas markeras kvittot för <strong>manuell ifyllnad</strong> – inga värden gissas.
+              Rekommenderas: <strong>OpenAI API-nyckel</strong> (<code>sk-...</code>, använder <code>gpt-4o-mini</code>). Används appen via den inloggade adressen behövs <strong>ingen egen nyckel</strong> – avläsningen sker via den delade tjänsten. Annars, om nyckel saknas eller avläsningen misslyckas, markeras kvittot för <strong>manuell ifyllnad</strong> – inga värden gissas.
             </p>
           </div>
-
           <!-- Leverantörsregister (lär sig återkommande leverantörer) -->
           <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -510,24 +521,31 @@
             </div>
             <div id="vendorRegistryList" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto"></div>
           </div>
-        </div>
-
-        <div class="pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
-          <div id="projectSaveStatus" class="text-xs font-medium text-[var(--ok-text)]"></div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="btnResetReceipts"
-              class="px-4 py-2 text-sm border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">
-              Återställ kvitton
-            </button>
-            <button type="button" id="btnDeleteProject"
-              class="px-4 py-2 text-sm border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)]">
-              Radera projekt
-            </button>
-            <button type="button" id="btnSaveProject"
-              class="px-5 py-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">
-              Spara projekt
-            </button>
+              <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-medium">Utseende</div>
+                  <div class="text-xs text-[var(--muted)]">Gäller alla projekt i den här webbläsaren.</div>
+                </div>
+                <button type="button" id="btnThemeToggle"
+                  class="px-3 py-2 text-xs font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-[var(--text)]">
+                  Ljust läge
+                </button>
+              </div>
+            </div>
           </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="projectSaveStatus" class="text-xs font-medium text-[var(--ok-text)]"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnResetReceipts"
+                class="px-4 py-2 text-sm border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Återställ kvitton</button>
+              <button type="button" id="btnDeleteProject"
+                class="px-4 py-2 text-sm border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)]">Radera projekt</button>
+              <button type="button" id="btnSaveProject"
+                class="px-5 py-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Spara projekt</button>
+            </div>
+          </div>
+          <div class="text-right"><span class="app-version-badge text-[11px] font-mono text-[var(--muted)]"></span></div>
         </div>
       </div>
     </section>
@@ -554,7 +572,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v2.7 · 2026-12-21';
+    const APP_VERSION = 'v3.2 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -565,7 +583,21 @@
       'H&M', 'COS', 'Zara', 'Arket', 'Weekday', 'Monki', '& Other Stories',
       'Åhléns', 'Massimo Dutti', 'Uniqlo', 'Mango', 'NK', 'ICA', 'Coop',
       'Hemköp', 'Willys', 'Systembolaget', 'Pressbyrån', '7-Eleven',
-      'SL', 'Uber', 'Bolt', 'Taxi Stockholm', 'Espresso House'
+      'SL', 'Uber', 'Bolt', 'Taxi Stockholm', 'Espresso House',
+      // v3.1: kläd-, sport- och second hand-butiker
+      'Stadium', 'XXL', 'Intersport', 'Sportamore', 'Outnorth', 'Naturkompaniet',
+      'Lager 157', 'New Yorker', 'Cubus', 'Carlings', 'Volt', 'Brothers', 'Jack & Jones',
+      'Vero Moda', 'ONLY', 'Selected', 'Vila', 'Pieces', 'Name It', 'Junkyard',
+      'Caliroots', 'Sneakersnstuff', 'Foot Locker', 'JD Sports', 'Twilfit by Change',
+      'Hunkemöller', 'Intimissimi', 'Calzedonia', 'Bonprix', 'Halens', 'Klingel',
+      'Indiska', 'Reserved', 'Sinsay', 'Cropp', 'House', 'Bershka', 'Pull&Bear',
+      'Stradivarius', 'About You', 'Yoox', 'Care of Carl', 'Stayhard', 'NLY Man',
+      'Aplace', 'Grandpa', 'Shelta', 'Hollywood', 'Blue Tomato', 'Ridestore', 'Boardlife',
+      'Skistart', 'Addnature', 'Widforss', 'Engelsons', 'P4H', 'Kids Brand Store',
+      'Babyshop', 'Lekmer', 'Jollyroom', 'Villervalla', 'Joy', 'Flash', 'Dea Axelssons',
+      'Länna Sport', 'Best of Brands', 'Ströms', 'Johnells', 'Hansson & Co', 'J.C.',
+      'Boomerang Butik', 'Raglady', 'Tara', 'Afound', 'Campadre', 'Members', 'Tradera',
+      'Myrorna', 'Stadsmissionen', 'Erikshjälpen'
     ];
 
     // Uppladdade bild-/PDF-data för aktuell session (row.id -> { dataUrl, mimeType, fileName, size })
@@ -574,7 +606,7 @@
 
     let state = {
       activeProjectId: null,
-      activeTab: 'receipts',
+      activeTab: 'status',
       activeRowIndex: 0,
       projects: []
     };
@@ -791,12 +823,33 @@
       try { return (localStorage.getItem(API_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
     }
 
+    // v2.9: Delad avläsning via Cloudflare Worker (/api/ocr). Nyckeln finns bara på servern.
+    let sharedOcr = { available: false, user: '', checked: false };
+    async function detectSharedOcr() {
+      try {
+        const res = await fetch('/api/status', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+        if (res.ok) {
+          const j = await res.json();
+          sharedOcr = { available: !!j.ocr, user: j.user || '', checked: true };
+        } else {
+          sharedOcr = { available: false, user: '', checked: true };
+        }
+      } catch (e) {
+        sharedOcr = { available: false, user: '', checked: true };
+      }
+      updateApiKeyStatus();
+      return sharedOcr.available;
+    }
+
     function updateApiKeyStatus() {
       const key = getStoredApiKey();
       const el = document.getElementById('apiKeyStatus');
       if (!el) return;
       if (key) {
         el.textContent = '✓ Sparad lokalt';
+        el.style.color = 'var(--ok-text)';
+      } else if (sharedOcr.available) {
+        el.textContent = `✓ Delad avläsning aktiv${sharedOcr.user ? ' (' + sharedOcr.user + ')' : ''} – ingen egen nyckel behövs`;
         el.style.color = 'var(--ok-text)';
       } else {
         el.textContent = 'Ingen lokal nyckel angiven';
@@ -831,7 +884,7 @@
       const exists = list.some(v => v.toLowerCase() === clean.toLowerCase());
       if (!exists) {
         list.unshift(clean);
-        saveVendorRegistry(list.slice(0, 200));
+        saveVendorRegistry(list.slice(0, 300));
       }
     }
 
@@ -848,6 +901,83 @@
         .filter(Boolean);
       const fromRegistry = getVendorRegistry();
       return Array.from(new Set([...fromProjects, ...fromRegistry, ...KNOWN_VENDORS]));
+    }
+
+    // =========================================================================
+    // v2.8: BESKRIVNING – KATEGORIER & MINNE
+    // =========================================================================
+    const DESC_MEMORY_KEY = 'palmer_desc_memory_v1';
+    const DEFAULT_DESC = 'Kostym';
+    const DESC_CATEGORIES = ['Kostym', 'Rekvisita / scenografi', 'Taxi / transport', 'Bud / frakt', 'Mat / catering', 'Smink / mask', 'Övrigt'];
+    // Leverantör/kvittotext -> kategori. Används när det inte finns något inlärt val för leverantören.
+    const DESC_RULES = [
+      { desc: 'Taxi / transport', re: /\b(taxi|uber|bolt|cabonline|sverigetaxi|taxikurir|topcab|sj\b|sl\b|flygbuss|arlanda express|parkering|easypark|parkster|circle ?k|okq8|preem|st1|ingo|tanka|bensin|diesel|hertz|avis|europcar|sixt|mabi)/i },
+      { desc: 'Bud / frakt', re: /\b(budbee|instabox|postnord|dhl|ups|fedex|schenker|bring|airmee|best transport|budfirma|kurir|bud(?:bil)?)\b/i },
+      { desc: 'Rekvisita / scenografi', re: /\b(ikea|clas ohlson|jula|bauhaus|biltema|hornbach|byggmax|rusta|panduro|granit|lagerhaus|søstrene|sostrene|flying tiger|beijer|k-rauta|colorama|blomsterlandet|plantagen|ahlsell|mio|jysk|europris|dollarstore|normal)\b/i },
+      { desc: 'Mat / catering', re: /\b(ica|coop|hemköp|hemkop|willys|lidl|city gross|7-eleven|pressbyrån|pressbyran|espresso house|max|mcdonald|burger king|foodora|wolt|restaurang|café|cafe|pizzeria)\b/i },
+      { desc: 'Smink / mask', re: /\b(kicks|lyko|face stockholm|make up store|sephora|apotek|apoteket|kronans|lloyds)\b/i }
+    ];
+
+    function vendorKey(v) { return cleanVendorString(v).toLowerCase(); }
+
+    function getDescMemory() {
+      try {
+        const m = JSON.parse(localStorage.getItem(DESC_MEMORY_KEY) || '{}');
+        return (m && typeof m === 'object') ? { byVendor: m.byVendor || {}, all: m.all || {} } : { byVendor: {}, all: {} };
+      } catch (e) { return { byVendor: {}, all: {} }; }
+    }
+    function saveDescMemory(m) {
+      try { localStorage.setItem(DESC_MEMORY_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+
+    // Sparar ett val: räknar hur ofta och när beskrivningen använts, totalt och per leverantör.
+    function rememberDesc(vendor, desc) {
+      const d = String(desc || '').trim();
+      if (!d) return;
+      const m = getDescMemory();
+      const now = Date.now();
+      const bump = (bucket) => {
+        const e = bucket[d] || { count: 0, last: 0 };
+        e.count += 1; e.last = now; bucket[d] = e;
+      };
+      bump(m.all);
+      const k = vendorKey(vendor);
+      if (k) { m.byVendor[k] = m.byVendor[k] || {}; bump(m.byVendor[k]); }
+      saveDescMemory(m);
+    }
+
+    // Mest använd först; vid lika antal vinner den senast använda.
+    function rankDescs(bucket) {
+      return Object.entries(bucket || {})
+        .sort((a, b) => (b[1].count - a[1].count) || (b[1].last - a[1].last))
+        .map(([d]) => d);
+    }
+
+    function ruleDesc(vendor, extraText) {
+      const hay = `${vendor || ''} ${extraText || ''}`;
+      const hit = DESC_RULES.find(r => r.re.test(hay));
+      return hit ? hit.desc : '';
+    }
+
+    // Ordning: 1) inlärt val för leverantören, 2) regel (taxi, IKEA …), 3) AI:ns kategori, 4) Kostym.
+    function suggestDesc(vendor, aiCategory, aiDesc) {
+      const learned = rankDescs(getDescMemory().byVendor[vendorKey(vendor)])[0];
+      if (learned) return learned;
+      const rule = ruleDesc(vendor, aiDesc);
+      if (rule) return rule;
+      if (aiCategory && DESC_CATEGORIES.includes(aiCategory) && aiCategory !== 'Övrigt') return aiCategory;
+      if (aiCategory === 'Övrigt' && aiDesc) return String(aiDesc).trim();
+      return DEFAULT_DESC;
+    }
+
+    // Förslag för fältet: leverantörens egna val först, sedan alla inlärda, sedan standardkategorierna.
+    function descOptions(vendor) {
+      const m = getDescMemory();
+      return Array.from(new Set([
+        ...rankDescs(m.byVendor[vendorKey(vendor)]),
+        ...rankDescs(m.all),
+        ...DESC_CATEGORIES
+      ]));
     }
 
     // =========================================================================
@@ -893,7 +1023,7 @@
       const fresh = createProject('Nytt projekt');
       state = {
         activeProjectId: fresh.id,
-        activeTab: 'receipts',
+        activeTab: 'status',
         activeRowIndex: 0,
         projects: [fresh]
       };
@@ -986,6 +1116,7 @@
 
     async function callOpenAIVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
+      const useProxy = !apiKey.startsWith('sk-');
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
       if (cached.mimeType === 'application/pdf') {
@@ -1016,12 +1147,11 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
       const timeoutId = setTimeout(() => controller.abort(), 30000);
       let res;
       try {
-        res = await fetch('https://api.openai.com/v1/chat/completions', {
+        res = await fetch(useProxy ? '/api/ocr' : 'https://api.openai.com/v1/chat/completions', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`
-          },
+          headers: useProxy
+            ? { 'Content-Type': 'application/json' }
+            : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
           body: JSON.stringify({
             model: isRetry ? 'gpt-4o' : 'gpt-4o-mini',
             temperature: 0,
@@ -1035,10 +1165,11 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
                 schema: {
                   type: 'object',
                   additionalProperties: false,
-                  required: ['vendor', 'desc', 'gross', 'vat', 'currency', 'date', 'receiptId', 'readable'],
+                  required: ['vendor', 'desc', 'category', 'gross', 'vat', 'currency', 'date', 'receiptId', 'readable'],
                   properties: {
                     vendor: { type: 'string', description: 'Butikens/leverantörens namn som det står på kvittot. Tom sträng om oläsligt.' },
                     desc: { type: 'string', description: 'Kort svensk beskrivning av köpta varor.' },
+                    category: { type: 'string', enum: DESC_CATEGORIES, description: 'Kategori för en filmproduktion: Kostym = kläder/skor/accessoarer, Rekvisita / scenografi = möbler/inredning/byggmaterial/verktyg, Taxi / transport = taxi/resor/bränsle/parkering, Bud / frakt = bud, kurir, frakt, porto, Mat / catering = mat/dryck/restaurang, Smink / mask = smink/hudvård, annars Övrigt.' },
                     gross: { type: 'number', description: 'Totalbelopp inkl. moms (Att betala/Totalt/Summa). Punkt som decimaltecken. Negativt vid retur. 0 om oläsligt.' },
                     vat: { type: 'number', description: 'Momsbelopp i kronor. 0 om det inte står.' },
                     currency: { type: 'string', description: 'Valutakod, t.ex. SEK.' },
@@ -1069,6 +1200,11 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
         console.error('OpenAI API fel:', res.status, errText);
+        if (useProxy) {
+          let msg = '';
+          try { msg = JSON.parse(errText).error || ''; } catch (e) {}
+          throw new Error(msg || `Delad avläsning HTTP ${res.status}`);
+        }
         throw new Error(`OpenAI HTTP ${res.status}`);
       }
 
@@ -1078,7 +1214,7 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
       const rawText = msg.content || '';
       // v2.6: Diagnostik – senaste råsvaret sparas så det kan inspekteras i konsolen (window.__kvittoDebug)
       window.__kvittoDebug = {
-        provider: 'OpenAI', model: data?.model, isRetry,
+        provider: useProxy ? 'OpenAI (delad)' : 'OpenAI', model: data?.model, isRetry,
         finishReason: choice.finish_reason, refusal: msg.refusal || null,
         imageKB: Math.round((cached.dataUrl || '').length * 0.75 / 1024),
         rawText, usage: data?.usage
@@ -1102,6 +1238,7 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
       }
       const parsed = normalizeAiResult(obj);
       parsed.readable = obj.readable !== false;
+      parsed.category = typeof obj.category === 'string' ? obj.category : '';
       if (!parsed.vendor && !hasAmount(parsed.gross)) {
         showToast(`AI-svar utan leverantör/belopp: ${rawText.slice(0, 140)}`);
       }
@@ -1270,10 +1407,11 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         let parsed = null;
         const apiKey = getStoredApiKey();
 
-        if (apiKey) {
-          const isOpenAI = apiKey.startsWith('sk-');
+        if (!apiKey && !sharedOcr.checked) await detectSharedOcr();
+        if (apiKey || sharedOcr.available) {
+          const isOpenAI = !apiKey || apiKey.startsWith('sk-');
           const visionFn = isOpenAI ? callOpenAIVision : callGeminiVision;
-          const providerName = isOpenAI ? 'OpenAI' : 'Gemini';
+          const providerName = !apiKey ? 'delad avläsning' : (isOpenAI ? 'OpenAI' : 'Gemini');
           try {
             parsed = await visionFn(cached, usedVendors, false);
             // v2.6: Beskrivning är inte ett kärnfält – bara leverantör och belopp styr om steg 2 behövs.
@@ -1285,6 +1423,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
               parsed = {
                 vendor: retry.vendor || parsed.vendor || '',
                 desc: (retry.desc && retry.desc.trim()) || (parsed.desc && parsed.desc.trim()) || '',
+                category: retry.category || parsed.category || '',
                 gross: hasAmount(retry.gross) ? parseAmount(retry.gross) : (hasAmount(parsed.gross) ? parseAmount(parsed.gross) : 0),
                 vat: hasAmount(retry.vat) ? parseAmount(retry.vat) : (hasAmount(parsed.vat) ? parseAmount(parsed.vat) : 0),
                 currency: retry.currency || parsed.currency || 'SEK',
@@ -1308,13 +1447,13 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         } else {
           row.status = 'Ingen API-nyckel – fyll i manuellt';
           render();
-          showToast('Ingen API-nyckel angiven. Lägg till en under Inställningar eller fyll i kvittot manuellt.');
+          showToast('Ingen avläsning tillgänglig (ingen nyckel och ingen delad avläsning). Fyll i kvittot manuellt.');
           return;
         }
 
         const cand = {
           vendor: cleanVendorString(parsed.vendor),
-          desc: (parsed.desc || '').trim() || 'Kostym',
+          desc: suggestDesc(cleanVendorString(parsed.vendor), parsed.category, parsed.desc),
           gross: hasAmount(parsed.gross) ? roundInt(parsed.gross) : '',
           vat: hasAmount(parsed.vat) ? roundInt(parsed.vat) : '',
           currency: parsed.currency || 'SEK',
@@ -1388,16 +1527,20 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       if (added > 0) {
         saveState();
         render();
-        showToast(`${added} fil(er) uppladdade.`);
+        // v3.0: läs av direkt om avläsning finns (egen nyckel eller delad)
+        if (getStoredApiKey() || sharedOcr.available) {
+          showToast(`${added} fil(er) uppladdade – läser av…`);
+          document.getElementById('btnOcrBatch').click();
+        } else {
+          showToast(`${added} fil(er) uppladdade.`);
+        }
       }
     }
 
     // =========================================================================
     // PDF- & CSV-EXPORT (INGA DECIMALER, INGEN GODK.-KOLUMN)
     // =========================================================================
-    function exportPdf() {
-      const prj = currentProject();
-      if (!prj) return;
+    function buildPdfDoc(prj) {
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const s = stats(prj);
@@ -1494,10 +1637,66 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       }
 
       const fileName = `kvittoredovisning_${(prj.project || 'projekt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.pdf`;
+      return { doc, fileName };
+    }
+
+    function exportPdf() {
+      const prj = currentProject();
+      if (!prj) return;
+      const { doc, fileName } = buildPdfDoc(prj);
       doc.save(fileName);
       const statusEl = document.getElementById('pdfStatusText');
       if (statusEl) statusEl.textContent = `PDF skapad: ${fileName}`;
       showToast('PDF exporterad!');
+    }
+
+    // v3.2: Dela redovisningen via mejl / SMS
+    function reportSummaryText(prj) {
+      const s = stats(prj);
+      const bal = s.balance > 0 ? `Att betala tillbaka: ${fmtKr(s.balance)}`
+        : s.balance < 0 ? `Att få tillbaka: ${fmtKr(Math.abs(s.balance))}` : 'Saldo: 0 kr';
+      const lines = [
+        `Kvittoredovisning – ${prj.project || 'Projekt'}`,
+        prj.period ? `Period: ${prj.period}` : '',
+        `${s.count} kvitton, ${fmtKr(s.gross)} inkl. moms`,
+        `Handkassa: ${fmtKr(s.petty)}`,
+        bal,
+        prj.name ? `Från: ${prj.name}` : ''
+      ];
+      return lines.filter(Boolean).join('\n');
+    }
+
+    async function shareReport(kind) {
+      const prj = currentProject();
+      if (!prj) return;
+      const text = reportSummaryText(prj);
+      const subject = `Kvittoredovisning – ${prj.project || 'Projekt'}`;
+      if (kind === 'sms') {
+        const phone = (prj.sharePhone || '').replace(/[^\d+]/g, '');
+        if (!phone) showToast('Tips: ange mottagarens nummer under Projekt.');
+        const sep = /iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?';
+        window.location.href = `sms:${phone}${sep}body=${encodeURIComponent(text)}`;
+        return;
+      }
+      // Mejl: på mobil delas PDF-filen direkt, på dator laddas den ner och mejlet öppnas
+      const { doc, fileName } = buildPdfDoc(prj);
+      try {
+        const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: subject, text });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        console.warn('Delning misslyckades, använder mejllänk:', e);
+      }
+      doc.save(fileName);
+      const to = (prj.shareEmail || '').trim();
+      const body = `${text}\n\n(PDF: ${fileName} – bifoga den nedladdade filen.)`;
+      showToast(to ? 'PDF nedladdad – bifoga den i mejlet.' : 'PDF nedladdad. Ange mottagare under Projekt för att fylla i adressen automatiskt.');
+      setTimeout(() => {
+        window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      }, 600);
     }
 
     function exportCsv() {
@@ -1532,19 +1731,255 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
     }
 
     function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      // v2.9: Komplett backup – projekt + leverantörsregister + inlärda beskrivningar (ingen API-nyckel).
+      let vendorRegistry = [], descMemory = {};
+      try { vendorRegistry = getVendorRegistry(); } catch (e) {}
+      try { descMemory = getDescMemory(); } catch (e) {}
+      const backup = { ...state, _backup: { format: 'palmer-kvitto-backup', version: 1, exportedAt: new Date().toISOString(), app: APP_VERSION, vendorRegistry, descMemory } };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'palmer_kvittoredovisning_backup.json';
+      a.download = `palmer_kvitto_backup_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('JSON-backup sparad!');
+      showToast('Backup sparad!');
+    }
+
+    // v2.9: Importera backup (från Spara backup, även äldre JSON-filer utan _backup)
+    async function importJsonFile(file) {
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch (e) {
+        showToast('Filen är ingen giltig JSON-backup.');
+        return;
+      }
+      if (!data || !Array.isArray(data.projects) || data.projects.length === 0) {
+        showToast('Ingen projektdata hittades i filen.');
+        return;
+      }
+      const nRows = data.projects.reduce((s, p) => s + (p.rows || []).filter(rowHasData).length, 0);
+      const ok = confirm(`Importera ${data.projects.length} projekt med ${nRows} kvittorader?\n\nDet ersätter projekten som finns i den här webbläsaren just nu. Kvittobilder ingår inte i backupen.`);
+      if (!ok) return;
+      const extras = data._backup || {};
+      delete data._backup;
+      state = data;
+      if (!state.activeProjectId || !state.projects.some(p => p.id === state.activeProjectId)) {
+        state.activeProjectId = state.projects[0].id;
+      }
+      state.activeRowIndex = 0;
+      if (Array.isArray(extras.vendorRegistry) && extras.vendorRegistry.length) {
+        const merged = Array.from(new Set([...extras.vendorRegistry, ...getVendorRegistry()]));
+        saveVendorRegistry(merged.slice(0, 300));
+      }
+      if (extras.descMemory && typeof extras.descMemory === 'object') {
+        const cur = getDescMemory();
+        const inc = { byVendor: extras.descMemory.byVendor || {}, all: extras.descMemory.all || {} };
+        const mergeBucket = (a, b) => {
+          for (const [d, e] of Object.entries(b || {})) {
+            const x = a[d] || { count: 0, last: 0 };
+            a[d] = { count: Math.max(x.count, e.count || 0), last: Math.max(x.last, e.last || 0) };
+          }
+          return a;
+        };
+        mergeBucket(cur.all, inc.all);
+        for (const [k, bucket] of Object.entries(inc.byVendor)) cur.byVendor[k] = mergeBucket(cur.byVendor[k] || {}, bucket);
+        saveDescMemory(cur);
+      }
+      saveState();
+      render();
+      showToast(`Importerade ${state.projects.length} projekt.`);
     }
 
     // =========================================================================
     // RENDERING
     // =========================================================================
+    // =========================================================================
+    // v3.0: KÖ, GRANSKNING, STATUS-TILLÄGG, PROJEKTLISTA
+    // =========================================================================
+    const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function rowKind(r) {
+      if (!rowHasData(r)) return 'empty';
+      if (r.approved) return 'done';
+      if (/manuellt|kunde inte/i.test(r.status || '')) return 'manual';
+      return 'review';
+    }
+    function nextRowToReview(prj, fromIdx) {
+      const n = prj.rows.length;
+      for (let k = 1; k <= n; k++) {
+        const i = (fromIdx + k) % n;
+        const kind = rowKind(prj.rows[i]);
+        if (kind === 'review' || kind === 'manual') return i;
+      }
+      return -1;
+    }
+    function fmtShortDate(d) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+      if (!m) return '';
+      const months = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+      return `${Number(m[3])} ${months[Number(m[2]) - 1]}`;
+    }
+
+    function renderQueue(prj) {
+      const rows = prj.rows.map((r, idx) => ({ r, idx, kind: rowKind(r) })).filter(x => x.kind !== 'empty');
+      const counts = { review: 0, manual: 0, done: 0 };
+      rows.forEach(x => { counts[x.kind] += 1; });
+      const filter = state.queueFilter || 'review';
+      const pills = [
+        ['review', `Att granska ${counts.review}`],
+        ['manual', `Fyll i ${counts.manual}`],
+        ['done', `Klara ${counts.done}`],
+        ['all', `Alla ${rows.length}`]
+      ];
+      document.getElementById('queueFilters').innerHTML = pills
+        .filter(([k]) => k !== 'manual' || counts.manual > 0)
+        .map(([k, label]) => `<button type="button" data-queue-filter="${k}" class="px-2.5 py-1.5 text-xs font-medium border ${filter === k ? 'bg-[var(--accent)] border-[var(--accent)] text-white' : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'}">${label}</button>`)
+        .join('');
+      const shown = rows.filter(x => filter === 'all' || x.kind === filter);
+      const list = document.getElementById('fileList');
+      if (!shown.length) {
+        list.innerHTML = `<div class="p-4 text-sm text-[var(--muted)]">${filter === 'review' ? 'Inget att granska. Ta foto eller släpp kvitton ovanför.' : 'Inga kvitton här.'}</div>`;
+        return;
+      }
+      list.innerHTML = shown.map(({ r, idx, kind }) => {
+        const active = idx === state.activeRowIndex;
+        const cached = fileDataCache.get(r.id);
+        const thumb = cached && cached.mimeType !== 'application/pdf'
+          ? `<img src="${cached.dataUrl}" alt="" class="w-9 h-12 object-cover flex-shrink-0 border border-[var(--line)]" />`
+          : `<div class="w-9 h-12 flex-shrink-0 border border-[var(--line)] bg-[var(--surface-2)] flex items-center justify-center text-[9px] text-[var(--muted)]">${cached ? 'PDF' : ''}</div>`;
+        const title = kind === 'manual' && !r.vendor ? 'Kunde inte läsas' : (r.vendor || r.fileName || `Rad ${r.num}`);
+        const sub = [fmtShortDate(r.date), r.desc].filter(Boolean).join(' · ') || (r.fileName || '');
+        const tag = kind === 'done' ? ['Klar', 'text-[var(--ok-text)]'] : kind === 'manual' ? ['Fyll i', 'text-[var(--warn-text)]'] : [r.duplicate ? 'Dubblett?' : 'Granska', r.duplicate ? 'text-[var(--err-text)]' : 'text-[var(--accent)]'];
+        const amount = (r.gross !== '' && Number(r.gross) !== 0) ? fmtKr(r.gross) : '– kr';
+        return `
+          <div data-select-row="${idx}" class="flex items-center gap-3 px-3 py-2.5 border-b border-[var(--line)] cursor-pointer ${active ? 'bg-[var(--surface-2)] border-l-2 border-l-[var(--accent)]' : 'hover:bg-[var(--surface-2)]'}">
+            ${thumb}
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-semibold truncate ${kind === 'manual' && !r.vendor ? 'text-[var(--warn-text)]' : ''}">${escHtml(title)}</div>
+              <div class="text-xs text-[var(--muted)] truncate">${escHtml(sub)}</div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <div class="text-sm font-semibold tabular-nums">${amount}</div>
+              <div class="text-[11px] ${tag[1]}">${tag[0]}</div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderReviewExtras(row) {
+      const cached = fileDataCache.get(row.id);
+      const img = document.getElementById('reviewImage');
+      const empty = document.getElementById('reviewImageEmpty');
+      if (cached && cached.mimeType !== 'application/pdf') {
+        if (img.getAttribute('src') !== cached.dataUrl) img.src = cached.dataUrl;
+        img.classList.remove('hidden'); empty.classList.add('hidden');
+      } else {
+        img.removeAttribute('src'); img.classList.add('hidden'); empty.classList.remove('hidden');
+        empty.textContent = cached ? 'PDF – ingen förhandsvisning' : (row.fileName ? 'Bilden finns inte i den här sessionen' : 'Ingen bild');
+      }
+      const chip = document.getElementById('reviewStatusChip');
+      const kind = rowKind(row);
+      const map = { done: ['Godkänd', 'var(--ok-text)'], manual: ['Fyll i manuellt', 'var(--warn-text)'], review: [row.status || 'Granska', 'var(--accent)'], empty: ['Tom rad', 'var(--muted)'] };
+      chip.textContent = map[kind][0];
+      chip.style.color = map[kind][1];
+      const btn = document.getElementById('btnApproveNext');
+      btn.textContent = kind === 'done' ? 'Nästa →' : 'Godkänn & nästa →';
+      btn.disabled = kind === 'empty';
+      btn.classList.toggle('opacity-50', kind === 'empty');
+    }
+
+    function renderStatusExtras(prj, s) {
+      const rows = prj.rows.filter(rowHasData);
+      const review = rows.filter(r => rowKind(r) === 'review').length;
+      const manual = rows.filter(r => rowKind(r) === 'manual').length;
+      const todo = document.getElementById('todoText');
+      const go = document.getElementById('btnGoReview');
+      if (!rows.length) {
+        todo.textContent = 'Inga kvitton än. Börja med att fota eller ladda upp.';
+        go.textContent = 'Lägg till kvitton →';
+      } else if (review || manual) {
+        todo.textContent = [review ? `${review} att granska` : '', manual ? `${manual} att fylla i` : ''].filter(Boolean).join(' · ');
+        go.textContent = 'Granska nu →';
+      } else {
+        todo.textContent = `Alla ${rows.length} kvitton är klara.`;
+        go.textContent = 'Visa kvitton →';
+      }
+      const byCat = {};
+      rows.forEach(r => { const k = (r.desc || 'Utan beskrivning').trim(); byCat[k] = (byCat[k] || 0) + (Number(r.gross) || 0); });
+      const budgets = {};
+      (prj.categoryBudgets || []).forEach(b => { const k = (b.cat || '').trim(); if (k && Number(b.amount) > 0) budgets[k] = Number(b.amount); });
+      Object.keys(budgets).forEach(k => { if (!(k in byCat)) byCat[k] = 0; });
+      const cats = Object.entries(byCat).sort((a, b) => (Number(b[0] in budgets) - Number(a[0] in budgets)) || (b[1] - a[1]));
+      const max = Math.max(1, ...cats.filter(c => !(c[0] in budgets)).map(c => Math.abs(c[1])));
+      document.getElementById('categoryMeta').textContent = rows.length ? `inkl. moms · ${rows.length} kvitton` : '';
+      document.getElementById('categoryList').innerHTML = cats.length ? cats.map(([k, v]) => {
+        const b = budgets[k];
+        if (b) {
+          const pctB = Math.round(v / b * 100);
+          const over = v > b;
+          return `
+        <div>
+          <div class="flex justify-between gap-2 text-sm mb-1"><span>${escHtml(k)}</span><span class="tabular-nums"><span class="font-semibold ${over ? 'text-[var(--err-text)]' : ''}">${fmtKr(v)}</span> <span class="text-[var(--muted)]">av ${fmtKr(b)}</span></span></div>
+          <div class="h-2 bg-[var(--surface-2)]"><div class="h-2" style="width:${Math.min(100, Math.max(0, pctB))}%; background:${over ? 'var(--err-line)' : 'var(--ok-line)'}"></div></div>
+          <div class="hidden sm:block text-[11px] mt-1 ${over ? 'text-[var(--err-text)]' : 'text-[var(--muted)]'}">${over ? `Över budget med ${fmtKr(v - b)}` : `${fmtKr(b - v)} kvar · ${pctB}% använt`}</div>
+        </div>`;
+        }
+        return `
+        <div>
+          <div class="flex justify-between text-sm mb-1"><span>${escHtml(k)}</span><span class="font-semibold tabular-nums">${fmtKr(v)}</span></div>
+          <div class="h-2 bg-[var(--surface-2)]"><div class="h-2 bg-[var(--accent)]" style="width:${Math.round(Math.abs(v) / max * 100)}%"></div></div>
+        </div>`;
+      }).join('') : '<div class="text-sm text-[var(--muted)]">Fördelningen visas när kvitton har lästs in.</div>';
+      const catRemain = document.getElementById('budgetCatRemain');
+      const budgetCats = Object.keys(budgets);
+      if (catRemain) {
+        catRemain.classList.toggle('hidden', !budgetCats.length);
+        catRemain.innerHTML = budgetCats.length ? `<div class="text-xs text-[var(--muted)]">Kvar per kategori</div>` + budgetCats.map(k => {
+          const left = budgets[k] - (byCat[k] || 0);
+          return left < 0
+            ? `<div class="flex justify-between gap-2 text-sm font-semibold text-[var(--err-text)]"><span>${escHtml(k)}</span><span class="tabular-nums">−${fmtNum(-left)} <span class="font-normal">över</span></span></div>`
+            : `<div class="flex justify-between gap-2 text-sm font-semibold"><span>${escHtml(k)}</span><span class="tabular-nums">${fmtNum(left)} <span class="font-normal text-[var(--muted)]">kvar</span></span></div>`;
+        }).join('') : '';
+      }
+      document.getElementById('factPeriod').textContent = prj.period || '–';
+      document.getElementById('factName').textContent = prj.name || '–';
+      document.getElementById('factPayout').textContent = [prj.bank, prj.bankAccount].filter(Boolean).join(' · ') || '–';
+      const notDone = review + manual;
+      document.getElementById('exportWarning').textContent = notDone ? `${notDone} kvitto${notDone > 1 ? 'n' : ''} är inte granskade än – de kommer ändå med i exporten.` : '';
+    }
+
+    function renderCatBudgets(prj) {
+      const list = document.getElementById('catBudgetList');
+      if (!list) return;
+      const items = prj.categoryBudgets || [];
+      // Rendera inte om medan man skriver i listan
+      if (list.contains(document.activeElement) && list.children.length === items.length) return;
+      const dl = document.getElementById('catBudgetOptions');
+      if (dl) dl.innerHTML = descOptions('').map(d => `<option value="${escHtml(d)}">`).join('');
+      list.innerHTML = items.length ? items.map((b, i) => `
+        <div class="flex gap-2 items-center">
+          <input type="text" list="catBudgetOptions" data-cat-budget-name="${i}" value="${escHtml(b.cat)}" placeholder="Kategori, t.ex. Taxi / transport" class="flex-1 min-w-0 px-3 py-2 text-sm" />
+          <input type="number" data-cat-budget-amount="${i}" value="${Number(b.amount) || ''}" step="1" min="0" placeholder="0" class="w-32 px-3 py-2 text-sm text-right tabular-nums" />
+          <span class="text-xs text-[var(--muted)]">kr</span>
+          <button type="button" data-cat-budget-remove="${i}" aria-label="Ta bort kategoribudget" class="px-2 py-2 text-xs text-[var(--muted)] hover:text-[var(--err-text)]">✕</button>
+        </div>`).join('') : '<div class="text-xs text-[var(--muted)]">Ingen kategoribudget. Totalbudgeten gäller för allt.</div>';
+    }
+
+    function renderProjectList(prj) {
+      const el = document.getElementById('projectList');
+      if (!el) return;
+      el.innerHTML = state.projects.map(p => {
+        const n = (p.rows || []).filter(rowHasData).length;
+        const on = p.id === prj.id;
+        return `<button type="button" data-switch-project="${p.id}" class="w-full text-left px-4 py-3 border-b border-[var(--line)] ${on ? 'bg-[var(--surface-2)] border-l-2 border-l-[var(--accent)]' : 'hover:bg-[var(--surface-2)]'}">
+          <div class="text-sm font-semibold truncate">${escHtml(p.project || 'Namnlöst projekt')}</div>
+          <div class="text-xs text-[var(--muted)]">${n} kvitton${p.period ? ' · ' + escHtml(p.period) : ''}</div>
+        </button>`;
+      }).join('');
+    }
+
     function render() {
       const prj = currentProject();
       if (!prj) return;
@@ -1613,50 +2048,41 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         barFill.style.background = 'var(--ok-line)';
       }
 
+      document.getElementById('budgetOfTotal').textContent = budgetVal > 0 ? `av ${fmtKr(budgetVal)}` : '';
       document.getElementById('budgetBarLeft').textContent = `${fmtKr(remain)} kvar`;
       document.getElementById('budgetBarRight').textContent = `${pct}% förbrukat`;
       barFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
 
       document.getElementById('recGrossVal').textContent = fmtKr(s.gross);
+      document.getElementById('recPettyVal').textContent = fmtKr(s.petty);
+      const hint = document.getElementById('shareHint');
+      if (hint) hint.textContent = [prj.shareEmail ? `Mejl till ${prj.shareEmail}` : '', prj.sharePhone ? `SMS till ${prj.sharePhone}` : ''].filter(Boolean).join(' · ') || 'Ange mottagare under Projekt.';
       const balLabel = document.getElementById('recBalanceLabel');
       const balVal = document.getElementById('recBalanceVal');
+      const balCard = document.getElementById('recBalanceCard');
+      const paint = (bg, line, txt) => { balCard.style.background = bg; balCard.style.borderColor = line; balVal.style.color = txt; balLabel.style.color = txt; };
       if (s.balance > 0) {
         balLabel.textContent = 'Att betala tillbaka';
         balVal.textContent = fmtKr(s.balance);
-        balVal.style.color = 'var(--ok-text)';
+        paint('var(--warn-bg, var(--surface))', 'var(--warn-line, var(--line))', 'var(--warn-text)');
       } else if (s.balance < 0) {
         balLabel.textContent = 'Att få tillbaka';
         balVal.textContent = fmtKr(Math.abs(s.balance));
-        balVal.style.color = 'var(--err-text)';
+        paint('var(--ok-bg)', 'var(--ok-line)', 'var(--ok-text)');
       } else {
-        balLabel.textContent = 'Att betala / få tillbaka';
+        balLabel.textContent = (s.petty || s.gross) ? 'Avräknat' : 'Att betala / få tillbaka';
         balVal.textContent = '0 kr';
-        balVal.style.color = 'var(--text)';
+        paint('var(--surface)', 'var(--line)', 'var(--text)');
       }
 
       // KVITTON KPI
-      document.getElementById('kpiCount').textContent = s.count;
-      document.getElementById('kpiGross').textContent = fmtKr(s.gross);
-      document.getElementById('kpiVat').textContent = fmtKr(s.vat);
-      document.getElementById('kpiNet').textContent = fmtKr(s.net);
+      // v3.0: Status – extra fält
+      document.getElementById('statusVatLine').textContent = `varav moms ${fmtKr(s.vat)} · exkl. ${fmtKr(s.net)}`;
+      document.getElementById('statusPettyVal').textContent = fmtKr(s.petty);
+      renderStatusExtras(prj, s);
 
-      // Underlagslista
-      const fileList = document.getElementById('fileList');
-      const fileRows = prj.rows.map((r, idx) => ({ r, idx })).filter(({ r }) => r.fileName);
-      fileList.innerHTML = fileRows.map(({ r, idx }) => {
-        const active = idx === state.activeRowIndex;
-        const hasCache = fileDataCache.has(r.id);
-        const subText = r.status || (hasCache ? 'Klar att läsa av' : 'Saknar bilddata i session');
-        return `
-          <div data-select-row="${idx}" class="p-2.5 border ${active ? 'border-[var(--accent)] bg-[var(--surface-2)]' : 'border-[var(--line)]'} flex items-center justify-between gap-2 cursor-pointer">
-            <div class="min-w-0">
-              <div class="text-xs font-medium truncate">${r.fileName}</div>
-              <div class="text-[11px] ${r.duplicate ? 'text-[var(--err-text)]' : 'text-[var(--muted)]'} truncate">${subText}</div>
-            </div>
-            <button type="button" data-delete-row="${idx}" class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-1">✕</button>
-          </div>
-        `;
-      }).join('');
+      // v3.0: Kö med filter
+      renderQueue(prj);
 
       // Granskning
       const row = prj.rows[state.activeRowIndex] || prj.rows[0];
@@ -1689,6 +2115,8 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         warnEl.textContent = '';
       }
 
+      renderReviewExtras(row);
+
       // Tabell 1–32
       const tbody = document.getElementById('receiptsTableBody');
       tbody.innerHTML = prj.rows.map((r, idx) => {
@@ -1705,7 +2133,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
             <td class="py-2 px-3 text-right tabular-nums">${has ? fmtNum(r.gross) : ''}</td>
             <td class="py-2 px-3 text-right tabular-nums text-[var(--muted)]">${has ? fmtNum(r.vat) : ''}</td>
             <td class="py-2 px-3 text-right tabular-nums font-medium">${has ? fmtNum(rNet) : ''}</td>
-            <td class="py-2 px-3 text-xs ${statusColor}">${has ? (r.duplicate ? 'Dubblett' : 'Granskning') : '–'}</td>
+            <td class="py-2 px-3 text-xs ${r.approved ? 'text-[var(--ok-text)]' : statusColor}">${has ? (r.duplicate ? 'Dubblett' : (r.approved ? 'Klar' : 'Granska')) : '–'}</td>
             <td class="py-2 px-3 text-right whitespace-nowrap">
               ${has ? `
                 <button type="button" data-edit-row="${idx}" class="px-2 py-1 text-xs border border-[var(--line)] bg-[var(--surface)] hover:border-[var(--accent)] mr-1">Redigera</button>
@@ -1726,6 +2154,10 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       syncVal('metaBudget', prj.budget || '');
       syncVal('metaBudgetBasis', prj.budgetBasis || 'gross');
       syncVal('metaRepayTo', prj.repayTo);
+      syncVal('metaShareEmail', prj.shareEmail);
+      syncVal('metaSharePhone', prj.sharePhone);
+      renderProjectList(prj);
+      renderCatBudgets(prj);
       syncVal('metaApiKey', getStoredApiKey());
       updateApiKeyStatus();
 
@@ -1735,6 +2167,18 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       const datalist = document.getElementById('vendorDatalist');
       if (datalist) {
         datalist.innerHTML = allVendors.map(v => `<option value="${v.replace(/"/g, '&quot;')}">`).join('');
+      }
+      // v2.8: Förslag för beskrivning (inlärda val först)
+      const activeRow = prj.rows[state.activeRowIndex] || prj.rows[0];
+      const dOpts = descOptions(activeRow?.vendor);
+      const descDl = document.getElementById('descDatalist');
+      if (descDl) descDl.innerHTML = dOpts.map(d => `<option value="${d.replace(/"/g, '&quot;')}">`).join('');
+      const qp = document.getElementById('descQuickPick');
+      if (qp) {
+        qp.innerHTML = dOpts.slice(0, 6).map(d => {
+          const on = (activeRow?.desc || '') === d;
+          return `<button type="button" data-desc-pick="${d.replace(/"/g, '&quot;')}" class="text-[11px] px-1.5 py-0.5 border ${on ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--accent)]'}">${d}</button>`;
+        }).join('');
       }
       const regCount = document.getElementById('vendorRegistryCount');
       if (regCount) regCount.textContent = `${registry.length} sparade`;
@@ -1803,7 +2247,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         state.projects.push(p);
         state.activeProjectId = p.id;
         state.activeRowIndex = 0;
-        state.activeTab = 'receipts';
+        state.activeTab = 'project';
         modal.classList.add('hidden');
         saveState();
         render();
@@ -1831,8 +2275,18 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
 
       document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
       document.getElementById('btnExportJson').addEventListener('click', exportJson);
+      document.getElementById('btnImportJson').addEventListener('click', () => document.getElementById('importJsonInput').click());
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) importJsonFile(f);
+        e.target.value = '';
+      });
       document.getElementById('btnExportPdfStatus').addEventListener('click', exportPdf);
       document.getElementById('btnLogPdf').addEventListener('click', exportPdf);
+      document.getElementById('btnShareMail').addEventListener('click', () => shareReport('mail'));
+      document.getElementById('btnShareSms').addEventListener('click', () => shareReport('sms'));
+      const moreEx = document.getElementById('moreExport');
+      if (moreEx && window.matchMedia('(min-width: 1024px)').matches) moreEx.open = true;
 
       const dropZone = document.getElementById('dropZone');
       const fileInput = document.getElementById('fileInput');
@@ -1949,6 +2403,22 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       bindField('fDate', 'date');
       bindField('fReceiptId', 'receiptId');
 
+      // v2.8: Kom ihåg manuellt valda beskrivningar per leverantör
+      document.getElementById('fDesc').addEventListener('change', (e) => {
+        const row = currentProject().rows[state.activeRowIndex];
+        if (row && e.target.value.trim()) { rememberDesc(row.vendor, e.target.value); render(); }
+      });
+      document.getElementById('descQuickPick').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-desc-pick]');
+        if (!btn) return;
+        const row = currentProject().rows[state.activeRowIndex];
+        if (!row) return;
+        row.desc = btn.getAttribute('data-desc-pick');
+        rememberDesc(row.vendor, row.desc);
+        saveState();
+        render();
+      });
+
       document.getElementById('fVendor').addEventListener('blur', (e) => {
         if (e.target.value.trim()) {
           registerVendor(e.target.value);
@@ -2024,6 +2494,85 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         }
       });
 
+      // v3.0: kategoribudgetar
+      document.getElementById('btnAddCatBudget').addEventListener('click', () => {
+        const prj = currentProject();
+        prj.categoryBudgets = prj.categoryBudgets || [];
+        const used = new Set(prj.categoryBudgets.map(b => b.cat));
+        const suggestion = ['Taxi / transport', 'Bud / frakt', 'Rekvisita / scenografi'].find(c => !used.has(c)) || '';
+        prj.categoryBudgets.push({ cat: suggestion, amount: '' });
+        saveState(); render();
+        const inputs = document.querySelectorAll('[data-cat-budget-amount]');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      });
+      const cbl = document.getElementById('catBudgetList');
+      cbl.addEventListener('input', (e) => {
+        const prj = currentProject();
+        const t = e.target;
+        if (t.dataset.catBudgetName !== undefined) prj.categoryBudgets[Number(t.dataset.catBudgetName)].cat = t.value;
+        else if (t.dataset.catBudgetAmount !== undefined) prj.categoryBudgets[Number(t.dataset.catBudgetAmount)].amount = t.value === '' ? '' : roundInt(t.value);
+        else return;
+        saveState(); render();
+      });
+      cbl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cat-budget-remove]');
+        if (!b) return;
+        currentProject().categoryBudgets.splice(Number(b.dataset.catBudgetRemove), 1);
+        saveState(); render();
+      });
+
+      // v3.0: kö-filter, projektlista, granskningsknappar
+      document.getElementById('queueFilters').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-queue-filter]');
+        if (!b) return;
+        state.queueFilter = b.dataset.queueFilter;
+        saveState(); render();
+      });
+      document.getElementById('projectList').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-switch-project]');
+        if (!b) return;
+        state.activeProjectId = b.dataset.switchProject;
+        state.activeRowIndex = 0;
+        saveState(); render();
+      });
+      document.getElementById('btnApproveNext').addEventListener('click', () => {
+        const prj = currentProject();
+        const row = prj.rows[state.activeRowIndex];
+        if (!row || !rowHasData(row)) return;
+        if (!row.approved) {
+          row.approved = true;
+          row.status = 'Klar';
+          if (row.desc) rememberDesc(row.vendor, row.desc);
+          if (row.vendor) registerVendor(row.vendor);
+        }
+        const next = nextRowToReview(prj, state.activeRowIndex);
+        if (next >= 0) {
+          state.activeRowIndex = next;
+        } else {
+          showToast('Alla kvitton är granskade.');
+        }
+        saveState(); render();
+      });
+      document.getElementById('btnPrevRow').addEventListener('click', () => {
+        const prj = currentProject();
+        for (let i = state.activeRowIndex - 1; i >= 0; i--) {
+          if (rowHasData(prj.rows[i])) { state.activeRowIndex = i; break; }
+        }
+        render();
+      });
+      document.getElementById('btnGoReview').addEventListener('click', () => {
+        const prj = currentProject();
+        const next = nextRowToReview(prj, prj.rows.length - 1);
+        state.activeTab = 'receipts';
+        if (next >= 0) { state.activeRowIndex = next; state.queueFilter = rowKind(prj.rows[next]) === 'manual' ? 'manual' : 'review'; }
+        saveState(); render();
+        window.scrollTo({ top: 0 });
+      });
+      document.getElementById('reviewImage').addEventListener('click', (e) => {
+        const w = window.open();
+        if (w) { w.document.title = 'Kvitto'; const im = w.document.createElement('img'); im.src = e.target.src; im.style.maxWidth = '100%'; w.document.body.appendChild(im); }
+      });
+
       const bindMeta = (id, key, isNum = false) => {
         document.getElementById(id).addEventListener('input', (e) => {
           currentProject()[key] = isNum ? roundInt(e.target.value) : e.target.value;
@@ -2039,6 +2588,8 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       bindMeta('metaBudget', 'budget', true);
       bindMeta('metaBudgetBasis', 'budgetBasis');
       bindMeta('metaRepayTo', 'repayTo');
+      bindMeta('metaShareEmail', 'shareEmail');
+      bindMeta('metaSharePhone', 'sharePhone');
 
       // API-nyckel hantering
       const apiInput = document.getElementById('metaApiKey');
@@ -2176,8 +2727,19 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
 
     applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
     loadState();
+    state.activeTab = 'status'; // v3.0: Status är startsida
+    // v3.1: lägg till nya standardbutiker i ett redan sparat leverantörsregister (en gång)
+    try {
+      if (localStorage.getItem(VENDOR_REGISTRY_KEY) && localStorage.getItem('palmer_vendor_defaults_v') !== '3.1') {
+        const reg = getVendorRegistry();
+        const have = new Set(reg.map(v => v.toLowerCase()));
+        saveVendorRegistry([...reg, ...KNOWN_VENDORS.filter(v => !have.has(v.toLowerCase()))].slice(0, 300));
+      }
+      localStorage.setItem('palmer_vendor_defaults_v', '3.1');
+    } catch (e) {}
     bindEvents();
     render();
+    detectSharedOcr();
   </script>
 </body>
 </html>
