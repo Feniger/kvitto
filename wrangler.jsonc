@@ -1,0 +1,15 @@
+{
+  // PALMÉR Kvitto – Cloudflare Worker: serverar index.html + delad avläsning (/api/ocr).
+  // Hemligheter (OPENAI_API_KEY) och ACCESS_* sätts i Cloudflare-panelen, aldrig här.
+  "name": "palmer-kvitto",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}
