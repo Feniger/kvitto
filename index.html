@@ -128,7 +128,6 @@
         <button type="button" data-tab="receipts"
           class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] flex items-center gap-2 text-[var(--muted)] hover:text-[var(--text)]">
           <span>Kvitton</span>
-          <span id="tabReceiptCount" class="px-1.5 py-0.5 text-xs font-semibold bg-[var(--surface-2)] border border-[var(--line)] tabular-nums">0</span>
         </button>
         <button type="button" data-tab="project"
           class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
@@ -139,8 +138,8 @@
 
     <!-- v3.0 FLIK: STATUS (hem) -->
     <section id="tab-status" class="tab-panel hidden space-y-4">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div id="budgetRemainCard" class="p-4 sm:p-5 border border-[var(--line)] bg-[var(--surface)]">
+      <div class="grid grid-cols-3 gap-3 sm:gap-4">
+        <div id="budgetRemainCard" class="col-span-3 p-5 sm:p-8 border border-[var(--line)] bg-[var(--surface)]">
           <div class="flex items-center justify-between gap-2 mb-1">
             <span class="text-xs text-[var(--muted)]">Budget kvar</span>
             <div class="inline-flex border border-[var(--line)]">
@@ -149,41 +148,38 @@
             </div>
           </div>
           <div class="flex flex-wrap items-baseline gap-x-2">
-            <div id="budgetRemainVal" class="text-3xl font-bold tabular-nums">0 kr</div>
-            <span id="budgetOfTotal" class="text-sm text-[var(--muted)] tabular-nums"></span>
+            <div id="budgetRemainVal" class="text-5xl sm:text-6xl font-bold tabular-nums">0 kr</div>
+            <span id="budgetOfTotal" class="text-base sm:text-xl text-[var(--muted)] tabular-nums"></span>
           </div>
-          <div class="w-full h-1.5 mt-2 bg-[var(--surface-2)] overflow-hidden">
+          <div class="w-full h-3 mt-4 bg-[var(--surface-2)] overflow-hidden">
             <div id="budgetBarFill" class="h-full transition-all duration-300" style="width: 0%; background: var(--ok-line);"></div>
           </div>
-          <div class="flex justify-between text-[11px] text-[var(--muted)] mt-1.5">
+          <div class="flex justify-between text-xs sm:text-sm text-[var(--muted)] mt-2">
             <span id="budgetRemainSub">–</span><span id="budgetBarRight">0% förbrukat</span>
           </div>
           <span id="budgetBarLeft" class="hidden"></span>
-          <div id="budgetCatRemain" class="hidden mt-3 pt-3 border-t border-[var(--line)] space-y-1.5"></div>
+          <div id="budgetCatRemain" class="hidden mt-5 pt-4 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-2"></div>
           <label class="mt-3 pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
             <span>Totalbudget</span>
             <span class="flex items-center gap-1"><input type="number" id="statusBudgetInput" step="1" min="0" placeholder="0"
               class="w-28 px-2 py-1 text-right text-sm font-semibold tabular-nums" /> kr</span>
           </label>
         </div>
-        <div class="hidden sm:block p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)]">
-          <div class="text-xs text-[var(--muted)] mb-1">Förbrukat</div>
-          <div id="budgetSpentVal" class="text-3xl font-bold tabular-nums">0 kr</div>
-          <div id="budgetSpentSub" class="text-[11px] mt-2 text-[var(--muted)]">Inkl. moms</div>
-          <div id="statusVatLine" class="text-[11px] text-[var(--muted)]"></div>
+        <div class="p-3 sm:p-4 bg-[var(--surface)] border border-[var(--line)]">
+          <div class="text-[11px] sm:text-xs text-[var(--muted)] mb-0.5">Förbrukat</div>
+          <div id="budgetSpentVal" class="text-lg sm:text-2xl font-bold tabular-nums">0 kr</div>
+          <div id="budgetSpentSub" class="hidden"></div>
+          <div id="statusVatLine" class="hidden"></div>
         </div>
-        <div class="hidden sm:block p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)]">
-          <div class="text-xs text-[var(--muted)] mb-1">Handkassa</div>
-          <div id="statusPettyVal" class="text-3xl font-bold tabular-nums">0 kr</div>
-          <div class="text-[11px] mt-2 text-[var(--muted)]">Ändras under Projekt</div>
+        <div class="p-3 sm:p-4 bg-[var(--surface)] border border-[var(--line)]">
+          <div class="text-[11px] sm:text-xs text-[var(--muted)] mb-0.5">Handkassa</div>
+          <div id="statusPettyVal" class="text-lg sm:text-2xl font-bold tabular-nums">0 kr</div>
           <input type="number" id="statusPettyInput" class="hidden" tabindex="-1" aria-hidden="true" />
         </div>
-        <div id="recBalanceCard" class="p-4 sm:p-5 border border-[var(--line)] bg-[var(--surface)]">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-            <div id="recBalanceLabel" class="text-sm sm:text-xs">Att betala / få tillbaka</div>
-            <div id="recBalanceVal" class="text-2xl sm:text-3xl font-bold tabular-nums">0 kr</div>
-          </div>
-          <div id="recBalanceSub" class="text-[11px] mt-2 text-[var(--muted)]">Handkassa <span id="recPettyVal">0 kr</span> · utlägg <span id="recGrossVal">0 kr</span></div>
+        <div id="recBalanceCard" class="p-3 sm:p-4 border border-[var(--line)] bg-[var(--surface)]">
+          <div id="recBalanceLabel" class="text-[11px] sm:text-xs mb-0.5">Att betala / få tillbaka</div>
+          <div id="recBalanceVal" class="text-lg sm:text-2xl font-bold tabular-nums">0 kr</div>
+          <div id="recBalanceSub" class="hidden">Handkassa <span id="recPettyVal">0 kr</span> · utlägg <span id="recGrossVal">0 kr</span></div>
         </div>
       </div>
 
@@ -255,9 +251,9 @@
               <button type="button" id="btnTakePhoto" class="py-3 px-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold">Ta foto</button>
               <button type="button" id="btnAddManual" class="py-3 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">+ Manuellt</button>
             </div>
-            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-              <button type="button" id="btnOcrSingle" class="text-[var(--accent)] hover:underline">Läs av valt kvitto igen</button>
-              <button type="button" id="btnOcrBatch" class="text-[var(--accent)] hover:underline">Läs av alla olästa</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btnOcrSingle" class="px-3 py-2.5 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">↻ Läs om valt kvitto</button>
+              <button type="button" id="btnOcrBatch" class="px-3 py-2.5 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">⚡ Läs alla olästa</button>
             </div>
             <div id="batchProgress" class="hidden text-xs text-[var(--muted)]"></div>
           </div>
@@ -279,8 +275,9 @@
           <div class="flex items-center justify-between px-4 sm:px-5 py-2 border-b border-[var(--line)]">
             <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate">Ingen fil vald</span>
             <button type="button" id="btnClearActiveRow" title="Ta bort raden"
-              class="text-xs text-[var(--muted)] hover:text-[var(--err-text)] px-2">Ta bort ✕</button>
+              class="text-xs font-medium px-3 py-1.5 border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)] transition-colors">Ta bort ✕</button>
           </div>
+          <div id="reviewError" class="hidden px-4 sm:px-5 py-2 text-xs border-b border-[var(--warn-line,var(--line))] bg-[var(--warn-bg,var(--surface-2))] text-[var(--warn-text)]"></div>
           <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-5 flex-1">
             <div class="md:col-span-4">
               <div id="reviewImageBox" class="bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center min-h-[220px] md:min-h-[360px] overflow-hidden">
@@ -358,7 +355,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-[var(--line)] no-print">
-            <button type="button" id="btnPrevRow" class="px-4 py-2.5 text-sm border border-[var(--line)] hover:bg-[var(--surface-2)]">← Föregående</button>
+            <button type="button" id="btnPrevRow" class="px-4 py-2.5 text-sm font-medium border-2 border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">← Föregående</button>
             <button type="button" id="btnApproveNext" class="px-5 py-3 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Godkänn &amp; nästa →</button>
           </div>
         </div>
@@ -572,7 +569,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.2 · 2026-12-21';
+    const APP_VERSION = 'v3.7 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1032,6 +1029,28 @@
     // =========================================================================
     // BILDKONVERTERING & AI-AVLÄSNING (OPENAI / GEMINI VISION)
     // =========================================================================
+    // v3.3: Vissa webbläsare (t.ex. Tor Browser, Firefox med skydd mot fingeravtryck) stör canvas-avläsning.
+    // Då blir bilden grön/randig. Testa med ett känt mönster och hoppa över canvas om det inte stämmer.
+    let canvasOkCache = null;
+    function canvasReadbackWorks() {
+      if (canvasOkCache !== null) return canvasOkCache;
+      try {
+        const c = document.createElement('canvas');
+        c.width = 16; c.height = 16;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.fillStyle = 'rgb(17,153,221)';
+        x.fillRect(0, 0, 16, 16);
+        const d = x.getImageData(0, 0, 16, 16).data;
+        let ok = true;
+        for (let i = 0; i < d.length; i += 4) {
+          if (Math.abs(d[i] - 17) > 2 || Math.abs(d[i + 1] - 153) > 2 || Math.abs(d[i + 2] - 221) > 2 || d[i + 3] !== 255) { ok = false; break; }
+        }
+        canvasOkCache = ok;
+      } catch (e) { canvasOkCache = false; }
+      if (window.__kvittoDebug) window.__kvittoDebug.canvasOk = canvasOkCache;
+      return canvasOkCache;
+    }
+
     async function fileToOptimizedPayload(file) {
       const lower = (file.name || '').toLowerCase();
       const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
@@ -1065,6 +1084,19 @@
           fileName: file.name,
           size: file.size
         };
+      }
+
+      if (!canvasReadbackWorks()) {
+        // Skicka originalfilen oförändrad (ingen förminskning möjlig i den här webbläsaren)
+        const lowerName = lower;
+        let mime = sourceFile.type || file.type;
+        if (!mime || mime === 'application/octet-stream') {
+          mime = lowerName.endsWith('.png') ? 'image/png' : lowerName.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+        }
+        if (rawDataUrl.length > 19000000 && typeof showToast === 'function') {
+          showToast('Bilden är mycket stor och kan nekas av AI-tjänsten. Använd gärna ett mindre foto.');
+        }
+        return { dataUrl: rawDataUrl, mimeType: mime, fileName: file.name, size: file.size };
       }
 
       try {
@@ -1143,8 +1175,10 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
 - date: datum i format YYYY-MM-DD
 - receiptId: kvittonummer om synligt, annars tom sträng`;
 
+      // v3.6: Tidsgränsen växer med bildens storlek (originalfoton via Tor/mobilnät kan ta över 30 s)
+      const payloadMB = ((cached.dataUrl || '').length * 0.75) / (1024 * 1024);
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const timeoutId = setTimeout(() => controller.abort(), Math.min(180000, 30000 + Math.round(payloadMB * 15000)));
       let res;
       try {
         res = await fetch(useProxy ? '/api/ocr' : 'https://api.openai.com/v1/chat/completions', {
@@ -1240,7 +1274,8 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
       parsed.readable = obj.readable !== false;
       parsed.category = typeof obj.category === 'string' ? obj.category : '';
       if (!parsed.vendor && !hasAmount(parsed.gross)) {
-        showToast(`AI-svar utan leverantör/belopp: ${rawText.slice(0, 140)}`);
+        console.warn('AI-svar utan leverantör/belopp:', rawText);
+        showToast('Kunde inte läsa kvittot – bilden kan vara suddig eller skadad. Prova ett skarpare foto eller fyll i manuellt.');
       }
       return parsed;
     }
@@ -1433,13 +1468,18 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
               row.status = (!parsed.vendor && !hasAmount(parsed.gross))
                 ? 'Kunde inte läsas av – fyll i manuellt'
                 : `Avläst (${providerName}) · granska`;
+              row.aiError = (!parsed.vendor && !hasAmount(parsed.gross)) ? 'AI:n kunde inte tolka bilden (suddig, avklippt eller inte ett kvitto).' : '';
             } else {
               row.status = `Avläst (${providerName}) · granska`;
+              row.aiError = '';
             }
           } catch (aiErr) {
             // v2.7: Ingen lokal OCR-backup – visa felet och låt användaren fylla i manuellt.
             console.warn(`${providerName} misslyckades:`, aiErr);
             row.status = 'Kunde inte läsas av – fyll i manuellt';
+            row.aiError = (aiErr && aiErr.name === 'AbortError')
+              ? 'Avläsningen tog för lång tid (stor bild eller långsam uppkoppling). Försök igen eller fyll i manuellt.'
+              : `${providerName}-fel: ${(aiErr && aiErr.message) || aiErr}`;
             render();
             showToast(`${providerName}-fel: ${aiErr.message || aiErr} – fyll i manuellt`);
             return;
@@ -1483,6 +1523,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         render();
       } catch (err) {
         row.status = 'Kunde inte läsas av';
+        row.aiError = `Avläsning misslyckades: ${err.message}`;
         render();
         showToast(`Avläsning misslyckades (${err.message})`);
       }
@@ -1630,7 +1671,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
           doc.setFontSize(9);
           doc.setFont('helvetica', 'normal');
           doc.text(`${r.date || ''}   ${r.desc || ''}   ${fmtKr(r.gross)}`, 14, 21);
-          doc.addImage(cached.dataUrl, 'JPEG', 14, 28, 180, 240, undefined, 'FAST');
+          doc.addImage(cached.dataUrl, /png/i.test(cached.mimeType || '') ? 'PNG' : 'JPEG', 14, 28, 180, 240, undefined, 'FAST');
         } catch (e) {
           console.warn('Kunde inte bädda in bild i PDF:', e);
         }
@@ -1850,7 +1891,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
           ? `<img src="${cached.dataUrl}" alt="" class="w-9 h-12 object-cover flex-shrink-0 border border-[var(--line)]" />`
           : `<div class="w-9 h-12 flex-shrink-0 border border-[var(--line)] bg-[var(--surface-2)] flex items-center justify-center text-[9px] text-[var(--muted)]">${cached ? 'PDF' : ''}</div>`;
         const title = kind === 'manual' && !r.vendor ? 'Kunde inte läsas' : (r.vendor || r.fileName || `Rad ${r.num}`);
-        const sub = [fmtShortDate(r.date), r.desc].filter(Boolean).join(' · ') || (r.fileName || '');
+        const sub = [fmtShortDate(r.date) + (dateWarning(prj, r) ? ' ⚠' : ''), r.desc].filter(Boolean).join(' · ') || (r.fileName || '');
         const tag = kind === 'done' ? ['Klar', 'text-[var(--ok-text)]'] : kind === 'manual' ? ['Fyll i', 'text-[var(--warn-text)]'] : [r.duplicate ? 'Dubblett?' : 'Granska', r.duplicate ? 'text-[var(--err-text)]' : 'text-[var(--accent)]'];
         const amount = (r.gross !== '' && Number(r.gross) !== 0) ? fmtKr(r.gross) : '– kr';
         return `
@@ -1866,6 +1907,28 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
             </div>
           </div>`;
       }).join('');
+    }
+
+    // v3.7: Varna när ett avläst datum ser konstigt ut (fel år, framtid, långt från övriga kvitton)
+    function parseIsoDay(str) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || '').trim());
+      if (!m) return null;
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return isNaN(d.getTime()) ? null : d;
+    }
+    function dateWarning(prj, row) {
+      const d = parseIsoDay(row.date);
+      if (!d) return '';
+      const DAY = 86400000;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      if (d - today > DAY) return 'Datumet ligger i framtiden – kontrollera året.';
+      if (today - d > 365 * DAY) return `Datumet (${row.date}) är mer än ett år gammalt – kontrollera året.`;
+      const others = (prj.rows || []).filter(r => r !== row && rowHasData(r)).map(r => parseIsoDay(r.date)).filter(Boolean).map(x => x.getTime()).sort((a, b) => a - b);
+      if (others.length >= 2) {
+        const med = others[Math.floor(others.length / 2)];
+        if (Math.abs(d.getTime() - med) > 60 * DAY) return 'Datumet avviker mer än två månader från övriga kvitton – kontrollera.';
+      }
+      return '';
     }
 
     function renderReviewExtras(row) {
@@ -1936,11 +1999,11 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       const budgetCats = Object.keys(budgets);
       if (catRemain) {
         catRemain.classList.toggle('hidden', !budgetCats.length);
-        catRemain.innerHTML = budgetCats.length ? `<div class="text-xs text-[var(--muted)]">Kvar per kategori</div>` + budgetCats.map(k => {
+        catRemain.innerHTML = budgetCats.length ? `<div class="text-xs sm:text-sm text-[var(--muted)] sm:col-span-2">Kvar per kategori</div>` + budgetCats.map(k => {
           const left = budgets[k] - (byCat[k] || 0);
           return left < 0
-            ? `<div class="flex justify-between gap-2 text-sm font-semibold text-[var(--err-text)]"><span>${escHtml(k)}</span><span class="tabular-nums">−${fmtNum(-left)} <span class="font-normal">över</span></span></div>`
-            : `<div class="flex justify-between gap-2 text-sm font-semibold"><span>${escHtml(k)}</span><span class="tabular-nums">${fmtNum(left)} <span class="font-normal text-[var(--muted)]">kvar</span></span></div>`;
+            ? `<div class="flex justify-between gap-2 text-sm sm:text-base font-semibold text-[var(--err-text)]"><span>${escHtml(k)}</span><span class="tabular-nums">−${fmtNum(-left)} <span class="font-normal">över</span></span></div>`
+            : `<div class="flex justify-between gap-2 text-sm sm:text-base font-semibold"><span>${escHtml(k)}</span><span class="tabular-nums">${fmtNum(left)} <span class="font-normal text-[var(--muted)]">kvar</span></span></div>`;
         }).join('') : '';
       }
       document.getElementById('factPeriod').textContent = prj.period || '–';
@@ -2087,6 +2150,8 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       // Granskning
       const row = prj.rows[state.activeRowIndex] || prj.rows[0];
       document.getElementById('reviewRowLabel').textContent = `Rad ${row.num} / ${TOTAL_ROWS}`;
+      const revErr = document.getElementById('reviewError');
+      if (revErr) { revErr.textContent = row.aiError || ''; revErr.classList.toggle('hidden', !row.aiError); }
       document.getElementById('reviewFileName').textContent = row.fileName || (row.vendor ? `${row.vendor}` : 'Ingen fil vald');
 
       const syncVal = (id, val) => {
@@ -2107,13 +2172,12 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       document.getElementById('fNetDisplay').textContent = fmtKr(netRow);
 
       const warnEl = document.getElementById('reviewWarning');
-      if (row.duplicate) {
-        warnEl.textContent = 'Varning: Detta kvitto verkar vara en dubblett av en annan rad.';
-      } else if (rowHasData(row) && !row.desc) {
-        warnEl.textContent = 'Beskrivning saknas';
-      } else {
-        warnEl.textContent = '';
-      }
+      const warnParts = [];
+      if (row.duplicate) warnParts.push('Varning: Detta kvitto verkar vara en dubblett av en annan rad.');
+      const dw = dateWarning(prj, row);
+      if (dw) warnParts.push('⚠ ' + dw);
+      if (rowHasData(row) && !row.desc) warnParts.push('Beskrivning saknas');
+      warnEl.innerHTML = warnParts.map(t => `<div>${escHtml(t)}</div>`).join('');
 
       renderReviewExtras(row);
 
@@ -2177,7 +2241,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       if (qp) {
         qp.innerHTML = dOpts.slice(0, 6).map(d => {
           const on = (activeRow?.desc || '') === d;
-          return `<button type="button" data-desc-pick="${d.replace(/"/g, '&quot;')}" class="text-[11px] px-1.5 py-0.5 border ${on ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--accent)]'}">${d}</button>`;
+          return `<button type="button" data-desc-pick="${d.replace(/"/g, '&quot;')}" class="text-xs font-medium px-2.5 py-1.5 border ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]'}">${d}</button>`;
         }).join('');
       }
       const regCount = document.getElementById('vendorRegistryCount');
