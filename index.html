@@ -87,7 +87,10 @@
         display: none !important;
       }
     }
-  </style>
+      #moreExport > summary { list-style: none; }
+    #moreExport > summary::-webkit-details-marker { display: none; }
+    #moreExport[open] .more-chevron { transform: rotate(180deg); }
+</style>
 </head>
 <body class="min-h-screen">
 
@@ -97,7 +100,7 @@
     <!-- Övre sidhuvud -->
     <header class="bg-[var(--surface)] border border-[var(--line)] mb-4">
       <div class="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
-        <div class="flex items-center gap-3 min-w-0">
+        <div class="order-2 ml-auto flex items-center gap-3 min-w-0">
           <!-- Tydlig projektväljare / dropdown-knapp -->
           <div class="relative flex items-center border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
             <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none">
@@ -114,7 +117,7 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="order-1 flex items-center gap-2 sm:gap-3">
           <span id="saveIndicator" class="text-xs text-[var(--muted)] hidden sm:inline"></span>
         </div>
       </div>
@@ -192,7 +195,7 @@
             </div>
             <button type="button" id="btnGoReview" class="px-4 py-2.5 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Granska nu →</button>
           </div>
-          <div class="order-1 lg:order-2 bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5">
+          <div class="hidden" aria-hidden="true">
             <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <h2 class="text-base font-semibold">Sammanställning <span class="text-xs font-normal text-[var(--muted)]">· förbrukat av budget</span></h2>
               <span id="categoryMeta" class="text-xs text-[var(--muted)]"></span>
@@ -210,10 +213,9 @@
           <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col gap-2.5">
             <h2 class="text-base font-semibold">Skicka redovisningen</h2>
             <button type="button" id="btnShareMail" class="px-4 py-3.5 text-base sm:text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Skicka med mejl</button>
-            <button type="button" id="btnShareSms" class="px-4 py-3 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Skicka som SMS</button>
             <div id="shareHint" class="text-[11px] text-[var(--muted)]"></div>
             <details id="moreExport" class="mt-1">
-              <summary class="text-xs underline cursor-pointer text-[var(--accent)]">Fler sätt: PDF, CSV, skriv ut</summary>
+              <summary class="more-summary flex items-center justify-between px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] cursor-pointer select-none"><span>Fler sätt: PDF, CSV, skriv ut</span><span class="more-chevron text-[var(--muted)] text-xs">▾</span></summary>
               <div class="flex flex-col gap-2.5 mt-3">
                 <div id="pdfStatusText" class="text-xs text-[var(--muted)]">Sammanställning med kvittobilder</div>
                 <button type="button" id="btnLogPdf" class="px-4 py-3 text-sm font-semibold border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-left">Ladda ner samlings-PDF</button>
@@ -462,10 +464,6 @@
                 <label for="metaShareEmail" class="block text-xs font-medium text-[var(--muted)] mb-1">Redovisningen skickas till (mejl)</label>
                 <input type="email" id="metaShareEmail" class="w-full px-3 py-2 text-sm" placeholder="ekonomi@foretag.se" />
               </div>
-              <div>
-                <label for="metaSharePhone" class="block text-xs font-medium text-[var(--muted)] mb-1">eller SMS till</label>
-                <input type="tel" id="metaSharePhone" class="w-full px-3 py-2 text-sm" placeholder="070-…" />
-              </div>
             </div>
           </div>
 
@@ -569,7 +567,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.7 · 2026-12-21';
+    const APP_VERSION = 'v3.11 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1712,13 +1710,6 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       if (!prj) return;
       const text = reportSummaryText(prj);
       const subject = `Kvittoredovisning – ${prj.project || 'Projekt'}`;
-      if (kind === 'sms') {
-        const phone = (prj.sharePhone || '').replace(/[^\d+]/g, '');
-        if (!phone) showToast('Tips: ange mottagarens nummer under Projekt.');
-        const sep = /iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?';
-        window.location.href = `sms:${phone}${sep}body=${encodeURIComponent(text)}`;
-        return;
-      }
       // Mejl: på mobil delas PDF-filen direkt, på dator laddas den ner och mejlet öppnas
       const { doc, fileName } = buildPdfDoc(prj);
       try {
@@ -2119,7 +2110,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       document.getElementById('recGrossVal').textContent = fmtKr(s.gross);
       document.getElementById('recPettyVal').textContent = fmtKr(s.petty);
       const hint = document.getElementById('shareHint');
-      if (hint) hint.textContent = [prj.shareEmail ? `Mejl till ${prj.shareEmail}` : '', prj.sharePhone ? `SMS till ${prj.sharePhone}` : ''].filter(Boolean).join(' · ') || 'Ange mottagare under Projekt.';
+      if (hint) hint.textContent = [prj.shareEmail ? `Mejl till ${prj.shareEmail}` : ''].filter(Boolean).join(' · ') || 'Ange mottagare under Projekt.';
       const balLabel = document.getElementById('recBalanceLabel');
       const balVal = document.getElementById('recBalanceVal');
       const balCard = document.getElementById('recBalanceCard');
@@ -2219,7 +2210,6 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       syncVal('metaBudgetBasis', prj.budgetBasis || 'gross');
       syncVal('metaRepayTo', prj.repayTo);
       syncVal('metaShareEmail', prj.shareEmail);
-      syncVal('metaSharePhone', prj.sharePhone);
       renderProjectList(prj);
       renderCatBudgets(prj);
       syncVal('metaApiKey', getStoredApiKey());
@@ -2348,7 +2338,6 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       document.getElementById('btnExportPdfStatus').addEventListener('click', exportPdf);
       document.getElementById('btnLogPdf').addEventListener('click', exportPdf);
       document.getElementById('btnShareMail').addEventListener('click', () => shareReport('mail'));
-      document.getElementById('btnShareSms').addEventListener('click', () => shareReport('sms'));
       const moreEx = document.getElementById('moreExport');
       if (moreEx && window.matchMedia('(min-width: 1024px)').matches) moreEx.open = true;
 
@@ -2653,7 +2642,6 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       bindMeta('metaBudgetBasis', 'budgetBasis');
       bindMeta('metaRepayTo', 'repayTo');
       bindMeta('metaShareEmail', 'shareEmail');
-      bindMeta('metaSharePhone', 'sharePhone');
 
       // API-nyckel hantering
       const apiInput = document.getElementById('metaApiKey');
