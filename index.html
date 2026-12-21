@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v2.3 · 2026-12-21';
+    const APP_VERSION = 'v2.4 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -928,24 +928,24 @@
       }
 
       const prompt = isRetry
-        ? `Titta mycket noggrant på ALL text på detta svenska kvitto (både logotypen högst upp, mitten med varor/priser och längst ner vid organisationsnummer/butiksnamn).
-Skriv ALDRIG "Okänd" eller "null" om det finns minsta ledtråd till butik eller summa.
-Vanliga butiker: ${knownVendorsList.join(', ')}.
-Om kvittot innehåller både köp och retur (t.ex. "Att erhålla 300,00 kr", moms "-60,00 kr"), använd nettobeloppet för transaktionen.
-Svara ENDAST med ett rent JSON-objekt (inga markdown-block, inga kommentarer):
-{"vendor": "Butikens namn", "desc": "Kort svensk beskrivning av varorna", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`
-        : `Du är expert på att läsa av svenska och internationella kvitton (även skrynkliga eller sneda mobilfoton).
-Läs av ALL text på kvittot och extrahera:
-- vendor: exakt butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}). Skriv ALDRIG "null" eller "Okänd" om du kan se butiksnamnet eller loggan.
-- desc: kort svensk beskrivning av vad som köpts (t.ex. "Bomullssockor och byxor" eller "Kjol"). Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym".
-- gross: totalt belopp inkl. moms som nummer (negativt om det är en ren retur/återbetalning).
-- vat: momsbelopp som nummer (om det inte står explicit, räkna ut 25% moms: gross * 0.2).
-- currency: t.ex. "SEK"
-- date: "YYYY-MM-DD"
-- receiptId: kvittonummer om synligt, annars ""
-
-Svara ENDAST med ett rent JSON-objekt:
-{"vendor": "...", "desc": "...", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`;
+        ? `Analysera detta svenska kvitto mycket noggrant. Läs logotyp, varurader, totalbelopp, moms, datum och kvittonummer från själva bilden.
+Vanliga butiker som referens: ${knownVendorsList.join(', ')}.
+Returnera ett JSON-objekt med exakt dessa nycklar:
+- vendor: det verkliga butiksnamnet från kvittot (tom sträng om helt oläsligt)
+- desc: kort svensk beskrivning av varorna på kvittot
+- gross: totalt belopp inkl. moms som heltal/decimaltal (negativt om ren retur/återbetalning)
+- vat: momsbelopp som tal (om inte utskrivet, räkna gross * 0.2)
+- currency: valutakod (standard "SEK")
+- date: inköpsdatum i format YYYY-MM-DD (tom sträng om oläsligt)
+- receiptId: kvittonummer (tom sträng om oläsligt)`
+        : `Läs av ALL text på detta kvittofoto och returnera ett JSON-objekt med exakt dessa nycklar:
+- vendor: exakt butik eller leverantör som står på kvittot (vanliga: ${knownVendorsList.join(', ')})
+- desc: kort svensk beskrivning av vad som köpts (annars "Kostym")
+- gross: totalt belopp inkl. moms som tal (negativt om det är en retur/återbetalning)
+- vat: momsbelopp som tal (om inte synligt, räkna ut 25% moms: gross * 0.2)
+- currency: valutakod (t.ex. "SEK")
+- date: datum i format YYYY-MM-DD
+- receiptId: kvittonummer om synligt, annars tom sträng`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000);
@@ -960,11 +960,12 @@ Svara ENDAST med ett rent JSON-objekt:
           body: JSON.stringify({
             model: 'gpt-4o-mini',
             temperature: 0.1,
+            response_format: { type: 'json_object' },
             messages: [{
               role: 'user',
               content: [
                 { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: cached.dataUrl } }
+                { type: 'image_url', image_url: { url: cached.dataUrl, detail: 'high' } }
               ]
             }]
           }),
@@ -1000,24 +1001,18 @@ Svara ENDAST med ett rent JSON-objekt:
       if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
 
       const prompt = isRetry
-        ? `Titta mycket noggrant på ALL text på detta svenska kvitto (både logotypen högst upp, mitten med varor/priser och längst ner vid organisationsnummer/butiksnamn).
-Skriv ALDRIG "Okänd" eller "null" om det finns minsta ledtråd till butik eller summa.
-Vanliga butiker: ${knownVendorsList.join(', ')}.
-Om kvittot innehåller både köp och retur (t.ex. "Att erhålla 300,00 kr", moms "-60,00 kr"), använd nettobeloppet för transaktionen.
-Svara ENDAST med ett rent JSON-objekt (inga markdown-block, inga kommentarer):
-{"vendor": "Butikens namn", "desc": "Kort svensk beskrivning av varorna", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`
+        ? `Analysera detta svenska kvitto mycket noggrant. Läs logotyp, varurader, totalbelopp, moms, datum och kvittonummer från själva bilden.
+Vanliga butiker som referens: ${knownVendorsList.join(', ')}.
+Svara ENDAST med ett rent JSON-objekt med nycklarna: vendor, desc, gross, vat, currency, date, receiptId.`
         : `Du är expert på att läsa av svenska och internationella kvitton (även skrynkliga eller sneda mobilfoton).
-Läs av ALL text på kvittot och extrahera:
-- vendor: exakt butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}). Skriv ALDRIG "null" eller "Okänd" om du kan se butiksnamnet eller loggan.
-- desc: kort svensk beskrivning av vad som köpts (t.ex. "Bomullssockor och byxor" eller "Kjol"). Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym".
-- gross: totalt belopp inkl. moms som nummer (negativt om det är en ren retur/återbetalning).
-- vat: momsbelopp som nummer (om det inte står explicit, räkna ut 25% moms: gross * 0.2).
+Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nycklarna:
+- vendor: exakt butik/leverantör (vanliga: ${knownVendorsList.join(', ')})
+- desc: kort svensk beskrivning av vad som köpts (annars "Kostym")
+- gross: totalt belopp inkl. moms som nummer (negativt om ren retur/återbetalning)
+- vat: momsbelopp som nummer (om inte synligt, räkna gross * 0.2)
 - currency: t.ex. "SEK"
 - date: "YYYY-MM-DD"
-- receiptId: kvittonummer om synligt, annars ""
-
-Svara ENDAST med ett rent JSON-objekt:
-{"vendor": "...", "desc": "...", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`;
+- receiptId: kvittonummer om synligt, annars tom sträng`;
 
       const payload = {
         contents: [{
