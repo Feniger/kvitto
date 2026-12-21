@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v2.2 · 2026-12-21';
+    const APP_VERSION = 'v2.3 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -571,6 +571,7 @@
 
     // Uppladdade bild-/PDF-data för aktuell session (row.id -> { dataUrl, mimeType, fileName, size })
     const fileDataCache = new Map();
+    let cachedAvailableModels = null;
 
     let state = {
       activeProjectId: null,
@@ -578,6 +579,48 @@
       activeRowIndex: 0,
       projects: []
     };
+
+    function cleanVendorString(val) {
+      if (val == null) return '';
+      return String(val)
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/^["'\s,;:]+|["'\s,;:]+$/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
+
+    function filterAndSortVisionModels(models) {
+      const excluded = /(tts|audio|live|image|robotics|embedding|aqa|bisect|imagen|veo)/i;
+      const list = (models || [])
+        .filter(m => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => (m.name || '').replace(/^models\//, ''))
+        .filter(name => name && !excluded.test(name));
+      const priority = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-1.5-flash'];
+      return list.sort((a, b) => {
+        const ia = priority.findIndex(p => a.startsWith(p));
+        const ib = priority.findIndex(p => b.startsWith(p));
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b);
+      });
+    }
+
+    async function getCandidateModels(apiKey) {
+      if (cachedAvailableModels && cachedAvailableModels.length) return cachedAvailableModels;
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+        if (res.ok) {
+          const data = await res.json();
+          const usable = filterAndSortVisionModels(data.models);
+          if (usable.length) {
+            cachedAvailableModels = usable;
+            return usable;
+          }
+        }
+      } catch (e) {}
+      return ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    }
 
     function createEmptyRow(num) {
       return {
@@ -792,7 +835,7 @@
     }
 
     // =========================================================================
-    // BILDKONVERTERING & AI-AVLÄSNING (GEMINI VISION)
+    // BILDKONVERTERING & AI-AVLÄSNING (OPENAI / GEMINI VISION)
     // =========================================================================
     async function fileToOptimizedPayload(file) {
       const lower = (file.name || '').toLowerCase();
@@ -868,6 +911,14 @@
           else mime = 'image/jpeg';
         }
         return {
+          dataUrl: rawDataUrl,
+          mimeType: mime,
+          fileName: file.name,
+          size: file.size
+        };
+      }
+    }
+
     async function callOpenAIVision(cached, knownVendorsList, isRetry = false) {
       const apiKey = getStoredApiKey();
       const base64Data = (cached.dataUrl || '').split(',')[1] || '';
