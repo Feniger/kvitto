@@ -464,17 +464,17 @@
             <input type="text" id="metaRepayTo" class="w-full px-3 py-2 text-sm" placeholder="Konto / Swish / märkning" />
           </div>
 
-          <!-- Gemini API-nyckel (sparas lokalt i webbläsaren) -->
+          <!-- API-nyckel (OpenAI sk-... eller Gemini AIza...) -->
           <div class="md:col-span-3 pt-4 mt-1 border-t border-[var(--line)]">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
               <label for="metaApiKey" class="block text-xs font-medium text-[var(--muted)]">
-                Gemini API-nyckel (valfri – sparas endast lokalt i din webbläsare)
+                API-nyckel – OpenAI (<code>sk-...</code>) eller Gemini (<code>AIza...</code>) – sparas endast lokalt i din webbläsare
               </label>
               <span id="apiKeyStatus" class="text-[11px] font-medium text-[var(--muted)]"></span>
             </div>
             <div class="flex flex-wrap sm:flex-nowrap gap-2">
               <input type="password" id="metaApiKey" autocomplete="off"
-                placeholder="AIza..." class="w-full px-3 py-2 text-sm font-mono" />
+                placeholder="sk-... (OpenAI) eller AIza... (Gemini)" class="w-full px-3 py-2 text-sm font-mono" />
               <button type="button" id="btnTestApiKey"
                 class="px-3 py-2 text-xs font-medium bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white whitespace-nowrap">
                 Testa nyckel
@@ -490,7 +490,7 @@
             </div>
             <div id="apiKeyTestResult" class="text-[11px] font-medium mt-1 min-h-[1rem]"></div>
             <p class="text-[11px] text-[var(--muted)] mt-1">
-              Om Gemini API-nyckel saknas eller nekas använder appen automatiskt inbyggd <strong>Tesseract OCR</strong> (svenska) direkt i webbläsaren som backup.
+              Rekommenderas: <strong>OpenAI API-nyckel</strong> (<code>sk-...</code>, använder <code>gpt-4o-mini</code>). Om API-nyckel saknas eller nekas använder appen automatiskt inbyggd <strong>Tesseract OCR</strong> (svenska) direkt i webbläsaren som backup.
             </p>
           </div>
 
@@ -555,7 +555,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v2.1 · 2026-12-21';
+    const APP_VERSION = 'v2.2 · 2026-12-21';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -868,78 +868,78 @@
           else mime = 'image/jpeg';
         }
         return {
-          dataUrl: rawDataUrl,
-          mimeType: mime,
-          fileName: file.name,
-          size: file.size
-        };
+    async function callOpenAIVision(cached, knownVendorsList, isRetry = false) {
+      const apiKey = getStoredApiKey();
+      const base64Data = (cached.dataUrl || '').split(',')[1] || '';
+      if (!base64Data) throw new Error('Ingen bilddata tillgänglig.');
+      if (cached.mimeType === 'application/pdf') {
+        throw new Error('OpenAI Vision stöder bara bildfiler (JPG/PNG/WEBP/HEIC), inte PDF.');
       }
-    }
 
-    function cleanVendorString(val) {
-      if (!val || typeof val !== 'string') return '';
-      const trimmed = val.trim();
-      const lower = trimmed.toLowerCase();
-      if (lower === 'null' || lower === 'okänd' || lower === 'unknown' || lower === 'n/a' || lower === 'ingen') {
-        return '';
-      }
-      return trimmed;
-    }
+      const prompt = isRetry
+        ? `Titta mycket noggrant på ALL text på detta svenska kvitto (både logotypen högst upp, mitten med varor/priser och längst ner vid organisationsnummer/butiksnamn).
+Skriv ALDRIG "Okänd" eller "null" om det finns minsta ledtråd till butik eller summa.
+Vanliga butiker: ${knownVendorsList.join(', ')}.
+Om kvittot innehåller både köp och retur (t.ex. "Att erhålla 300,00 kr", moms "-60,00 kr"), använd nettobeloppet för transaktionen.
+Svara ENDAST med ett rent JSON-objekt (inga markdown-block, inga kommentarer):
+{"vendor": "Butikens namn", "desc": "Kort svensk beskrivning av varorna", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`
+        : `Du är expert på att läsa av svenska och internationella kvitton (även skrynkliga eller sneda mobilfoton).
+Läs av ALL text på kvittot och extrahera:
+- vendor: exakt butik/leverantör (vanliga är t.ex. ${knownVendorsList.join(', ')}). Skriv ALDRIG "null" eller "Okänd" om du kan se butiksnamnet eller loggan.
+- desc: kort svensk beskrivning av vad som köpts (t.ex. "Bomullssockor och byxor" eller "Kjol"). Om det verkligen inte går att avgöra vad köpet avser, skriv "Kostym".
+- gross: totalt belopp inkl. moms som nummer (negativt om det är en ren retur/återbetalning).
+- vat: momsbelopp som nummer (om det inte står explicit, räkna ut 25% moms: gross * 0.2).
+- currency: t.ex. "SEK"
+- date: "YYYY-MM-DD"
+- receiptId: kvittonummer om synligt, annars ""
 
-    let cachedAvailableModels = null;
+Svara ENDAST med ett rent JSON-objekt:
+{"vendor": "...", "desc": "...", "gross": 0, "vat": 0, "currency": "SEK", "date": "YYYY-MM-DD", "receiptId": ""}`;
 
-    function filterAndSortVisionModels(models) {
-      const badKeywords = [
-        'embedding', 'imagen', 'tts', 'audio', 'live',
-        'robotics', 'computer-use', 'veo', 'lyria', 'gemma', 'image-generation', 'exp-image'
-      ];
-      const usable = (models || [])
-        .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-        .map(m => (m.name || '').replace(/^models\//, ''))
-        .filter(name => {
-          const n = name.toLowerCase();
-          return n.includes('gemini') && !badKeywords.some(k => n.includes(k));
-        });
-
-      usable.sort((a, b) => {
-        const score = (n) => {
-          const l = n.toLowerCase();
-          if (l === 'gemini-2.5-flash') return 0;
-          if (l === 'gemini-2.0-flash') return 1;
-          if (l === 'gemini-2.5-flash-lite') return 2;
-          if (l === 'gemini-2.0-flash-lite') return 3;
-          if (l === 'gemini-1.5-flash') return 4;
-          if (l.includes('2.5-flash')) return 5;
-          if (l.includes('2.0-flash')) return 6;
-          if (l.includes('flash')) return 7;
-          if (l.includes('2.5-pro')) return 8;
-          if (l.includes('pro')) return 9;
-          return 10;
-        };
-        return score(a) - score(b);
-      });
-      return usable;
-    }
-
-    async function getCandidateModels(apiKey) {
-      if (cachedAvailableModels && cachedAvailableModels.length) return cachedAvailableModels;
-      const defaults = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      let res;
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-        if (res.ok) {
-          const data = await res.json();
-          const usable = filterAndSortVisionModels(data.models);
-
-          if (usable.length) {
-            cachedAvailableModels = usable;
-            console.log('Tillgängliga Gemini-modeller (vision):', usable);
-            return usable;
-          }
-        }
-      } catch (e) {
-        console.warn('Kunde inte hämta modellista från Gemini:', e);
+        res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0.1,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: cached.dataUrl } }
+              ]
+            }]
+          }),
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeoutId);
       }
-      return defaults;
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error('OpenAI API fel:', res.status, errText);
+        throw new Error(`OpenAI HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const rawText = data?.choices?.[0]?.message?.content || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      let parsed = {};
+      try {
+        parsed = JSON.parse(jsonMatch ? jsonMatch[0] : (rawText || '{}'));
+      } catch (e) {
+        console.warn('Kunde inte tolka JSON från OpenAI:', rawText);
+      }
+      parsed.vendor = cleanVendorString(parsed.vendor);
+      return parsed;
     }
 
     async function callGeminiVision(cached, knownVendorsList, isRetry = false) {
@@ -1168,13 +1168,16 @@ Svara ENDAST med ett rent JSON-objekt:
         const apiKey = getStoredApiKey();
 
         if (apiKey) {
+          const isOpenAI = apiKey.startsWith('sk-');
+          const visionFn = isOpenAI ? callOpenAIVision : callGeminiVision;
+          const providerName = isOpenAI ? 'OpenAI' : 'Gemini';
           try {
-            parsed = await callGeminiVision(cached, usedVendors, false);
+            parsed = await visionFn(cached, usedVendors, false);
             const missingCore = !parsed.vendor || !parsed.desc || !parsed.desc.trim() || !(Number(parsed.gross) !== 0);
             if (missingCore) {
               row.status = 'Läser av (steg 2)...';
               render();
-              const retry = await callGeminiVision(cached, usedVendors, true);
+              const retry = await visionFn(cached, usedVendors, true);
               parsed = {
                 vendor: retry.vendor || parsed.vendor || '',
                 desc: (retry.desc && retry.desc.trim()) || (parsed.desc && parsed.desc.trim()) || '',
@@ -1184,13 +1187,13 @@ Svara ENDAST med ett rent JSON-objekt:
                 date: retry.date || parsed.date || '',
                 receiptId: retry.receiptId || parsed.receiptId || ''
               };
-              row.status = 'Avläst (omläsning) · granska';
+              row.status = `Avläst (${providerName}) · granska`;
             } else {
-              row.status = 'Avläst · granska';
+              row.status = `Avläst (${providerName}) · granska`;
             }
-          } catch (geminiErr) {
-            console.warn('Gemini misslyckades, byter till lokal Tesseract OCR:', geminiErr);
-            showToast(`Gemini-fel: ${geminiErr.message || geminiErr} – byter till OCR`);
+          } catch (aiErr) {
+            console.warn(`${providerName} misslyckades, byter till lokal Tesseract OCR:`, aiErr);
+            showToast(`${providerName}-fel: ${aiErr.message || aiErr} – byter till OCR`);
             row.status = 'Lokal OCR (backup)...';
             render();
             parsed = await runTesseractOcr(cached, usedVendors);
@@ -1960,6 +1963,35 @@ Svara ENDAST med ett rent JSON-objekt:
         if (!key) {
           out.textContent = '✕ Ange en API-nyckel först (annars används lokal Tesseract OCR automatiskt).';
           out.style.color = 'var(--warn-text)';
+          return;
+        }
+        if (key.startsWith('sk-')) {
+          out.textContent = 'Testar nyckel mot OpenAI (gpt-4o-mini)...';
+          out.style.color = 'var(--muted)';
+          try {
+            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${key}`
+              },
+              body: JSON.stringify({
+                model: 'gpt-4o-mini',
+                max_tokens: 5,
+                messages: [{ role: 'user', content: 'OK' }]
+              })
+            });
+            if (res.ok) {
+              out.textContent = '✓ Fungerar med OpenAI (gpt-4o-mini)!';
+              out.style.color = 'var(--ok-text)';
+            } else {
+              out.textContent = `✕ OpenAI nekade nyckeln (HTTP ${res.status}). Kontrollera nyckel och saldo på platform.openai.com.`;
+              out.style.color = 'var(--err-text)';
+            }
+          } catch (err) {
+            out.textContent = `✕ Nätverksfel: ${err.message}`;
+            out.style.color = 'var(--err-text)';
+          }
           return;
         }
         out.textContent = 'Testar nyckel mot Google Gemini / Vertex AI...';
