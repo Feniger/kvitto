@@ -2,7 +2,7 @@
 <html lang="sv" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
   <title>PALMÉR – Kvittoredovisning</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -90,25 +90,131 @@
       #moreExport > summary { list-style: none; }
     #moreExport > summary::-webkit-details-marker { display: none; }
     #moreExport[open] .more-chevron { transform: rotate(180deg); }
+
+    /* ===== v3.12: responsiv arbetsstation för Kvitton ===== */
+    :root { --stage-h: clamp(220px, 36vh, 320px); --bar-h: 76px; }
+    @media (min-width: 768px) { :root { --stage-h: clamp(360px, 56vh, 600px); } }
+    @media (min-width: 1024px) { :root { --stage-h: clamp(380px, calc(100vh - 250px), 760px); } }
+
+    body.no-scroll { overflow: hidden; }
+
+    /* Rutnät: mobil = en kolumn, surfplatta = bild + formulär, desktop = lista | bild | formulär */
+    #rcvGrid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "intake" "bar" "image" "form"; }
+    #rcvIntake { grid-area: intake; min-width: 0; }
+    #rcvBar { grid-area: bar; min-width: 0; }
+    #rcvEmptyHint { grid-area: image; display: none; }
+    #rcvImage { grid-area: image; min-width: 0; }
+    #rcvForm { grid-area: form; min-width: 0; }
+    @media (min-width: 768px) {
+      #rcvGrid { gap: 16px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-areas: "intake intake" "bar bar" "image form"; align-items: start; }
+      #rcvEmptyHint { grid-area: 3 / 1 / 4 / -1; }
+      #rcvImage { position: sticky; top: 12px; }
+    }
+    @media (min-width: 1024px) {
+      #rcvGrid { grid-template-columns: minmax(230px, 268px) minmax(0, 1fr) minmax(0, 1.12fr);
+        grid-template-areas: "intake image form" "list image form"; }
+      #rcvList { grid-area: list; }
+    }
+    /* inga kvitton än: visa bara intaget på små skärmar */
+    @media (max-width: 1023px) {
+      #tab-receipts.rcv-none #rcvBar, #tab-receipts.rcv-none #rcvImage, #tab-receipts.rcv-none #rcvForm { display: none; }
+      #tab-receipts.rcv-none #rcvEmptyHint { display: block; }
+    }
+
+    /* Kvittolistan som separat panel under 1024 px */
+    #rcvBackdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 40; opacity: 0; visibility: hidden; transition: opacity .2s; }
+    #rcvBackdrop.open { opacity: 1; visibility: visible; }
+    @media (max-width: 1023px) {
+      #rcvList { position: fixed; top: 0; right: 0; bottom: 0; width: min(100vw, 400px); z-index: 50; transform: translateX(100%); visibility: hidden;
+        transition: transform .2s, visibility 0s .2s; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0; }
+      #rcvList.open { transform: none; visibility: visible; transition: transform .2s; }
+      #fileList { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    }
+    @media (min-width: 1024px) { #rcvBackdrop { display: none; } }
+
+    /* Bildvisare: zoom, rotation, expandera */
+    .viewer { display: flex; flex-direction: column; background: var(--surface); }
+    .viewer-scroll { position: relative; display: flex; height: var(--stage-h); overflow: auto; background: var(--surface-2);
+      border-bottom: 1px solid var(--line); touch-action: pan-x pan-y; overscroll-behavior: contain;
+      scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+    .viewer-scroll::-webkit-scrollbar { display: none; }
+    .viewer-scroll.pannable { cursor: grab; }
+    .viewer-scroll.panning { cursor: grabbing; }
+    #viewerStage { position: relative; flex: none; margin: auto; }
+    #reviewImage { position: absolute; max-width: none; max-height: none; transform-origin: center center; user-select: none; -webkit-user-drag: none; cursor: zoom-in; }
+    .viewer-full #reviewImage { cursor: default; }
+    .viewer-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .viewer-tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .viewer-tools > button { min-height: 48px; border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--text);
+      display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .viewer-tools > button:last-child { border-right: 0; }
+    .viewer-tools > button:hover { background: var(--surface-2); }
+    .viewer-tools.vw-disabled > button { opacity: .35; pointer-events: none; }
+    .viewer-tools.vw-disabled > #vwExpand { opacity: .35; }
+    .viewer:not(.viewer-full) .ic-close, .viewer-full .ic-expand { display: none; }
+    .viewer.viewer-full { position: fixed; inset: 0; z-index: 60; background: var(--bg); padding-top: env(safe-area-inset-top); }
+    .viewer.viewer-full .viewer-scroll { flex: 1; height: auto; min-height: 0; border-bottom: 0; }
+    .viewer.viewer-full .viewer-tools { border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
+
+    /* Åtgärdsrad: fast längst ned på mobil, inbäddad i kortet från 768 px */
+    #rcvActions { display: grid; grid-template-columns: 1fr 1.7fr 1fr; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      background: var(--surface); border-top: 1px solid var(--line); }
+    #rcvActions button { min-height: 56px; }
+    #rcvActions button:disabled { opacity: .4; pointer-events: none; }
+    #btnPrevRow { order: 1; } #btnApproveNext { order: 2; font-size: 17px; } #btnNextRow { order: 3; }
+    .rcv-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 4px; }
+    .rcv-nav-arrow { font-size: 20px; line-height: 1; }
+    .rcv-nav-label { font-size: 11px; }
+    body.kb-open #rcvActions { display: none; }
+    @media (max-width: 767px) {
+      #tab-receipts { padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom) + 8px); }
+      #tab-receipts.rcv-none { padding-bottom: 0; }
+      body.kb-open #tab-receipts { padding-bottom: 50vh; }
+      #tab-receipts.rcv-none #rcvActions { display: none; }
+    }
+    @media (min-width: 768px) {
+      #rcvActions { position: static; display: flex; align-items: center; gap: 8px; padding: 12px 20px; z-index: auto; border-top: 1px solid var(--line); }
+      #rcvActions button { min-height: 44px; }
+      #btnApproveNext { order: 3; margin-left: auto; font-size: 14px; padding: 0 20px; }
+      #btnPrevRow { order: 1; } #btnNextRow { order: 2; }
+      .rcv-nav { flex-direction: row; gap: 8px; padding: 0 16px; }
+      .rcv-nav-next { flex-direction: row-reverse; }
+      .rcv-nav-arrow { font-size: 14px; }
+      .rcv-nav-label { font-size: 14px; }
+    }
+
+    /* Mobil: 16 px text (ingen auto-zoom i iOS) och minst 44 px tryckyta */
+    @media (max-width: 1023px) {
+      input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea { font-size: 16px !important; min-height: 44px; }
+    }
+    #tab-receipts input, #tab-receipts select { scroll-margin-bottom: 40vh; }
+    @supports (padding: max(0px)) {
+      #appShell { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+    }
+    .viewer-empty.hidden { display: none; }
+    #moreActions.more-open { display: grid; }
 </style>
 </head>
 <body class="min-h-screen">
 
   <!-- Huvudbehållare -->
-  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+  <div id="appShell" class="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-6">
 
     <!-- Övre sidhuvud -->
     <header class="bg-[var(--surface)] border border-[var(--line)] mb-4">
-      <div class="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
-        <div class="order-2 ml-auto flex items-center gap-3 min-w-0">
+      <div class="px-3 sm:px-6 py-2 sm:py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
+        <div class="order-2 w-full sm:w-auto sm:ml-auto flex items-center gap-3 min-w-0">
           <!-- Tydlig projektväljare / dropdown-knapp -->
-          <div class="relative flex items-center border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
+          <div class="relative flex items-center w-full sm:w-auto border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
             <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none">
               <span class="sm:hidden">Projekt</span><span class="hidden sm:inline">Byt projekt</span>
             </span>
-            <div class="relative flex items-center">
+            <div class="relative flex items-center flex-1 min-w-0">
               <select id="projectSelect" title="Byt projekt"
-                class="appearance-none bg-transparent border-none text-base sm:text-lg font-bold tracking-tight text-[var(--text)] pl-3 pr-9 py-1.5 cursor-pointer focus:outline-none min-w-[140px]">
+                class="appearance-none bg-transparent border-none text-base sm:text-lg font-bold tracking-tight text-[var(--text)] pl-3 pr-9 py-2.5 sm:py-1.5 cursor-pointer focus:outline-none min-w-0 sm:min-w-[140px] w-full">
               </select>
               <svg class="pointer-events-none absolute right-2.5 w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="square" stroke-linejoin="miter" d="M6 9l6 6 6-6" />
@@ -123,17 +229,17 @@
       </div>
 
       <!-- Navigationsflikar -->
-      <nav class="flex overflow-x-auto no-print">
+      <nav class="grid grid-cols-3 sm:flex sm:overflow-x-auto no-print">
         <button type="button" data-tab="status"
-          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
+          class="tab-btn px-5 py-3 min-h-[48px] text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
           Status
         </button>
         <button type="button" data-tab="receipts"
-          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] flex items-center gap-2 text-[var(--muted)] hover:text-[var(--text)]">
+          class="tab-btn px-5 py-3 min-h-[48px] text-sm font-medium border-r border-[var(--line)] flex items-center justify-center gap-2 text-[var(--muted)] hover:text-[var(--text)]">
           <span>Kvitton</span>
         </button>
         <button type="button" data-tab="project"
-          class="tab-btn px-5 py-3 text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
+          class="tab-btn px-5 py-3 min-h-[48px] text-sm font-medium border-r border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]">
           Projekt
         </button>
       </nav>
@@ -237,133 +343,195 @@
       </div>
     </section>
 
-    <!-- v3.0 FLIK: KVITTON (läs in + granska) -->
+    <!-- v3.12 FLIK: KVITTON (responsiv arbetsstation: 3 kolumner / 2 kolumner / ett kvitto i taget) -->
     <section id="tab-receipts" class="tab-panel space-y-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <aside class="lg:col-span-4 flex flex-col gap-4">
-          <div class="bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-3">
-            <div id="dropZone"
-              class="border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-5 text-center cursor-pointer hover:border-[var(--accent)] transition-colors">
-              <div class="text-sm font-semibold">Släpp kvitton här eller klicka</div>
-              <div class="text-xs text-[var(--muted)] mt-0.5">JPG, PNG, HEIC eller PDF · läses av direkt</div>
-            </div>
-            <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,image/*,application/pdf" multiple class="hidden" />
-            <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="btnTakePhoto" class="py-3 px-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold">Ta foto</button>
-              <button type="button" id="btnAddManual" class="py-3 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">+ Manuellt</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="btnOcrSingle" class="px-3 py-2.5 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">↻ Läs om valt kvitto</button>
-              <button type="button" id="btnOcrBatch" class="px-3 py-2.5 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">⚡ Läs alla olästa</button>
-            </div>
-            <div id="batchProgress" class="hidden text-xs text-[var(--muted)]"></div>
+      <div id="rcvGrid">
+
+        <!-- Intag: fota / importera -->
+        <div id="rcvIntake" class="bg-[var(--surface)] border border-[var(--line)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-3 content-start">
+          <div id="dropZone"
+            class="hidden md:flex flex-col justify-center border border-dashed border-[var(--line)] bg-[var(--surface-2)] p-4 text-center cursor-pointer hover:border-[var(--accent)] transition-colors">
+            <div class="text-sm font-semibold">Släpp kvitton här eller klicka</div>
+            <div class="text-xs text-[var(--muted)] mt-0.5">JPG, PNG, HEIC eller PDF · läses av direkt</div>
+          </div>
+          <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,image/*,application/pdf" multiple class="hidden" />
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnTakePhoto" class="h-20 md:h-16 lg:h-20 px-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white flex flex-col items-center justify-center gap-1.5">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span class="text-sm font-semibold">Fota kvitto</span>
+            </button>
+            <button type="button" id="btnImportFiles" class="h-20 md:h-16 lg:h-20 px-2 border-2 border-[var(--accent)] text-[var(--accent)] bg-[var(--surface-2)] hover:bg-[var(--accent)] hover:text-white transition-colors flex flex-col items-center justify-center gap-1.5">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v4h16v-4"/></svg>
+              <span class="text-sm font-semibold">Importera</span>
+            </button>
           </div>
 
-          <div class="bg-[var(--surface)] border border-[var(--line)] flex flex-col min-h-0">
-            <div id="queueFilters" class="flex flex-wrap gap-1.5 p-3 border-b border-[var(--line)]"></div>
-            <div id="fileList" class="max-h-[60vh] overflow-y-auto"></div>
+          <button type="button" id="btnMoreActions" aria-expanded="false" aria-controls="moreActions"
+            class="md:hidden h-11 border border-[var(--line)] bg-[var(--surface-2)] text-sm font-medium flex items-center justify-center gap-2">
+            Fler åtgärder <span id="moreActionsChevron" class="text-xs">▾</span>
+          </button>
+          <div id="moreActions" class="hidden md:grid md:col-span-2 lg:col-span-1 grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-2">
+            <button type="button" id="btnAddManual" class="h-11 px-3 border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] text-sm font-medium">+ Manuellt</button>
+            <button type="button" id="btnOcrSingle" class="h-11 px-3 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">↻ Läs om valt kvitto</button>
+            <button type="button" id="btnOcrBatch" class="h-11 px-3 text-sm font-semibold leading-tight border-2 border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">⚡ Läs alla olästa</button>
           </div>
+          <div id="batchProgress" class="hidden md:col-span-2 lg:col-span-1 text-xs text-[var(--muted)]"></div>
+        </div>
+
+        <!-- Rad för mobil/surfplatta: vilket kvitto + lista -->
+        <div id="rcvBar" class="lg:hidden flex items-center justify-between gap-2 bg-[var(--surface)] border border-[var(--line)] p-2 pl-3">
+          <div class="min-w-0 flex items-baseline gap-2">
+            <span id="rcvBarLabel" class="text-sm font-semibold tabular-nums whitespace-nowrap">Kvitto</span>
+            <span id="rcvBarChip" class="text-[11px] font-semibold truncate"></span>
+          </div>
+          <button type="button" id="btnOpenList" aria-haspopup="dialog"
+            class="h-11 px-4 border-2 border-[var(--accent)] text-[var(--accent)] text-sm font-semibold flex items-center gap-2 flex-shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            <span>Lista</span> <span id="rcvListCount" class="tabular-nums">0</span>
+          </button>
+        </div>
+
+        <div id="rcvEmptyHint" class="bg-[var(--surface)] border border-[var(--line)] p-6 text-center text-sm text-[var(--muted)]">
+          Inga kvitton än.<br />Tryck på <strong class="text-[var(--text)]">Fota kvitto</strong> eller <strong class="text-[var(--text)]">Importera</strong> ovan.
+        </div>
+
+        <!-- Kvittolista: kolumn 1 på desktop, separat panel på surfplatta och mobil -->
+        <div id="rcvBackdrop" aria-hidden="true"></div>
+        <aside id="rcvList" class="bg-[var(--surface)] border border-[var(--line)] flex flex-col min-h-0" aria-label="Kvittolista">
+          <div class="lg:hidden flex items-center justify-between px-4 py-2 border-b border-[var(--line)]">
+            <h2 class="text-base font-semibold">Kvitton</h2>
+            <button type="button" id="btnCloseList" class="h-11 px-4 border border-[var(--line)] bg-[var(--surface-2)] text-sm font-semibold">Stäng ✕</button>
+          </div>
+          <div id="queueFilters" class="flex flex-wrap gap-1.5 p-3 border-b border-[var(--line)]"></div>
+          <div id="fileList" class="overflow-y-auto flex-1 lg:max-h-[60vh]"></div>
         </aside>
 
-        <div class="lg:col-span-8 bg-[var(--surface)] border border-[var(--line)] flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-[var(--line)]">
+        <!-- Kvittobild: zoom, rotation, expandera -->
+        <div id="rcvImage" class="bg-[var(--surface)] border border-[var(--line)]">
+          <div id="viewerBox" class="viewer">
+            <div id="reviewImageBox" class="viewer-scroll">
+              <div id="viewerStage"><img id="reviewImage" alt="Kvittobild" draggable="false" /></div>
+              <span id="reviewImageEmpty" class="viewer-empty text-xs text-[var(--muted)] p-4 text-center">Ingen bild</span>
+            </div>
+            <div id="viewerTools" class="viewer-tools no-print">
+              <button type="button" id="vwRotL" aria-label="Rotera åt vänster" title="Rotera åt vänster">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+              <button type="button" id="vwRotR" aria-label="Rotera åt höger" title="Rotera åt höger">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              </button>
+              <button type="button" id="vwZoomOut" aria-label="Zooma ut" title="Zooma ut">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M8 11h6"/></svg>
+              </button>
+              <button type="button" id="vwFit" class="text-xs font-semibold tabular-nums" aria-label="Anpassa till rutan" title="Anpassa till rutan"><span id="vwZoomLabel">100%</span></button>
+              <button type="button" id="vwZoomIn" aria-label="Zooma in" title="Zooma in">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></svg>
+              </button>
+              <button type="button" id="vwExpand" aria-label="Expandera bilden" title="Expandera bilden / stäng">
+                <svg class="ic-expand" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 3H3v5m18 0V3h-5m0 18h5v-5M3 16v5h5"/></svg>
+                <svg class="ic-close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Redigeringsformulär (direkt under bilden på mobil) -->
+        <div id="rcvForm" class="bg-[var(--surface)] border border-[var(--line)] flex flex-col">
+          <div class="hidden lg:flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-[var(--line)]">
             <div class="flex items-baseline gap-3 min-w-0">
               <h2 class="text-base font-semibold whitespace-nowrap">Granska kvitto</h2>
               <span id="reviewRowLabel" class="text-xs text-[var(--muted)] tabular-nums">Rad 1 / 32</span>
             </div>
             <span id="reviewStatusChip" class="text-[11px] font-semibold px-2 py-1 bg-[var(--surface-2)] text-[var(--muted)]"></span>
           </div>
-          <div class="flex items-center justify-between px-4 sm:px-5 py-2 border-b border-[var(--line)]">
-            <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate">Ingen fil vald</span>
+          <div class="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 border-b border-[var(--line)]">
+            <span id="reviewFileName" class="text-sm font-medium text-[var(--accent)] truncate min-w-0">Ingen fil vald</span>
             <button type="button" id="btnClearActiveRow" title="Ta bort raden"
-              class="text-xs font-medium px-3 py-1.5 border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)] transition-colors">Ta bort ✕</button>
+              class="h-11 lg:h-9 flex-shrink-0 text-xs font-medium px-3 border border-[var(--err-line)] text-[var(--err-text)] hover:bg-[var(--err-bg)] transition-colors">Ta bort ✕</button>
           </div>
-          <div id="reviewError" class="hidden px-4 sm:px-5 py-2 text-xs border-b border-[var(--warn-line,var(--line))] bg-[var(--warn-bg,var(--surface-2))] text-[var(--warn-text)]"></div>
-          <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-5 flex-1">
-            <div class="md:col-span-4">
-              <div id="reviewImageBox" class="bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center min-h-[220px] md:min-h-[360px] overflow-hidden">
-                <img id="reviewImage" alt="Kvittobild" class="hidden max-w-full max-h-[480px] object-contain cursor-zoom-in" />
-                <span id="reviewImageEmpty" class="text-xs text-[var(--muted)] p-4 text-center">Ingen bild</span>
-              </div>
+          <div id="reviewError" class="hidden px-3 sm:px-5 py-2 text-xs border-b border-[var(--warn-line,var(--line))] bg-[var(--warn-bg,var(--surface-2))] text-[var(--warn-text)]"></div>
+
+          <div class="p-3 sm:p-5 grid grid-cols-2 gap-x-3 gap-y-3">
+            <div class="col-span-2">
+              <label for="fVendor" class="block text-xs font-medium text-[var(--muted)] mb-1">Leverantör</label>
+              <input type="text" id="fVendor" list="vendorDatalist" placeholder="t.ex. H&M, COS, Zara" autocomplete="off" enterkeyhint="next" class="w-full px-3 py-2 text-sm" />
+              <datalist id="vendorDatalist"></datalist>
             </div>
-            <div class="md:col-span-8">
-            <!-- Fält -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label for="fVendor" class="block text-xs font-medium text-[var(--muted)] mb-1">Leverantör</label>
-                <input type="text" id="fVendor" list="vendorDatalist" placeholder="t.ex. H&M, COS, Zara" class="w-full px-3 py-2 text-sm" />
-                <datalist id="vendorDatalist"></datalist>
-              </div>
-              <div>
-                <label for="fDesc" class="block text-xs font-medium text-[var(--muted)] mb-1">Beskrivning</label>
-                <input type="text" id="fDesc" list="descDatalist" placeholder="Beskrivning (annars Kostym)" class="w-full px-3 py-2 text-sm" />
-                <datalist id="descDatalist"></datalist>
-                <div id="descQuickPick" class="flex flex-wrap gap-1 mt-1.5"></div>
-              </div>
-              <div>
-                <label for="fAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Konto</label>
-                <input type="text" id="fAccount" placeholder="Valfritt" class="w-full px-3 py-2 text-sm" />
-              </div>
+            <div class="col-span-2">
+              <label for="fDesc" class="block text-xs font-medium text-[var(--muted)] mb-1">Beskrivning</label>
+              <input type="text" id="fDesc" list="descDatalist" placeholder="Beskrivning (annars Kostym)" autocomplete="off" enterkeyhint="next" class="w-full px-3 py-2 text-sm" />
+              <datalist id="descDatalist"></datalist>
+              <div id="descQuickPick" class="flex flex-wrap gap-1.5 mt-2"></div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label for="fGross" class="block text-xs font-medium text-[var(--muted)] mb-1">Belopp inkl. moms</label>
-                <input type="number" id="fGross" step="1" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums" />
-              </div>
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label for="fVat" class="text-xs font-medium text-[var(--muted)]">Moms</label>
-                  <select id="fVatRate" class="text-xs px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--line)]">
-                    <option value="25">25%</option>
-                    <option value="12">12%</option>
-                    <option value="6">6%</option>
-                    <option value="0">0%</option>
-                    <option value="manual">Manuell</option>
-                  </select>
-                </div>
-                <input type="number" id="fVat" step="1" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums" />
-              </div>
-              <div>
-                <div class="text-xs font-medium text-[var(--muted)] mb-1">Exkl. moms</div>
-                <div id="fNetDisplay" class="w-full px-3 py-2 text-sm font-semibold tabular-nums text-right bg-[var(--surface-2)] border border-[var(--line)]">0 kr</div>
-              </div>
+            <div>
+              <label for="fGross" class="block text-xs font-medium text-[var(--muted)] mb-1">Belopp inkl. moms</label>
+              <input type="number" id="fGross" step="1" inputmode="numeric" placeholder="0" enterkeyhint="next" class="w-full px-3 py-2 text-base font-semibold tabular-nums" />
+            </div>
+            <div>
+              <label for="fVat" class="block text-xs font-medium text-[var(--muted)] mb-1">Moms (kr)</label>
+              <input type="number" id="fVat" step="1" inputmode="numeric" placeholder="0" enterkeyhint="next" class="w-full px-3 py-2 text-base font-semibold tabular-nums" />
+            </div>
+            <div>
+              <label for="fVatRate" class="block text-xs font-medium text-[var(--muted)] mb-1">Momssats</label>
+              <select id="fVatRate" class="w-full px-3 py-2 text-sm">
+                <option value="25">25%</option>
+                <option value="12">12%</option>
+                <option value="6">6%</option>
+                <option value="0">0%</option>
+                <option value="manual">Manuell</option>
+              </select>
+            </div>
+            <div>
+              <div class="text-xs font-medium text-[var(--muted)] mb-1">Exkl. moms</div>
+              <div id="fNetDisplay" class="w-full px-3 py-2 min-h-[44px] flex items-center justify-end text-sm font-semibold tabular-nums bg-[var(--surface-2)] border border-[var(--line)]">0 kr</div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label for="fCurrency" class="block text-xs font-medium text-[var(--muted)] mb-1">Valuta</label>
-                <select id="fCurrency" class="w-full px-3 py-2 text-sm">
-                  <option value="SEK">SEK</option>
-                  <option value="EUR">EUR</option>
-                  <option value="USD">USD</option>
-                  <option value="GBP">GBP</option>
-                  <option value="DKK">DKK</option>
-                  <option value="NOK">NOK</option>
-                </select>
-              </div>
-              <div>
-                <label for="fDate" class="block text-xs font-medium text-[var(--muted)] mb-1">Datum</label>
-                <input type="date" id="fDate" class="w-full px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label for="fReceiptId" class="block text-xs font-medium text-[var(--muted)] mb-1">Kvitto-ID</label>
-                <input type="text" id="fReceiptId" placeholder="Valfritt" class="w-full px-3 py-2 text-sm" />
-              </div>
+            <div>
+              <label for="fCurrency" class="block text-xs font-medium text-[var(--muted)] mb-1">Valuta</label>
+              <select id="fCurrency" class="w-full px-3 py-2 text-sm">
+                <option value="SEK">SEK</option>
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+                <option value="GBP">GBP</option>
+                <option value="DKK">DKK</option>
+                <option value="NOK">NOK</option>
+              </select>
+            </div>
+            <div>
+              <label for="fDate" class="block text-xs font-medium text-[var(--muted)] mb-1">Datum</label>
+              <input type="date" id="fDate" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="fAccount" class="block text-xs font-medium text-[var(--muted)] mb-1">Konto</label>
+              <input type="text" id="fAccount" placeholder="Valfritt" enterkeyhint="next" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="fReceiptId" class="block text-xs font-medium text-[var(--muted)] mb-1">Kvitto-ID</label>
+              <input type="text" id="fReceiptId" placeholder="Valfritt" enterkeyhint="done" class="w-full px-3 py-2 text-sm" />
             </div>
 
-            <div id="reviewWarning" class="text-xs text-[var(--warn-text)] min-h-[1rem]"></div>
-            </div>
+            <div id="reviewWarning" class="col-span-2 text-xs text-[var(--warn-text)] min-h-[1rem]"></div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-[var(--line)] no-print">
-            <button type="button" id="btnPrevRow" class="px-4 py-2.5 text-sm font-medium border-2 border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">← Föregående</button>
-            <button type="button" id="btnApproveNext" class="px-5 py-3 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Godkänn &amp; nästa →</button>
+
+          <!-- Åtgärdsrad: fast längst ned på mobil, i kortet på större skärmar -->
+          <div id="rcvActions" class="no-print">
+            <button type="button" id="btnPrevRow" class="rcv-nav border-2 border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors font-medium">
+              <span class="rcv-nav-arrow">←</span><span class="rcv-nav-label">Föregående</span>
+            </button>
+            <button type="button" id="btnApproveNext" class="rcv-approve bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold">
+              <span id="apShort" class="md:hidden">Godkänn ✓</span><span id="apLong" class="hidden md:inline">Godkänn &amp; nästa →</span>
+            </button>
+            <button type="button" id="btnNextRow" class="rcv-nav rcv-nav-next border-2 border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors font-medium">
+              <span class="rcv-nav-arrow">→</span><span class="rcv-nav-label">Nästa</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <details class="bg-[var(--surface)] border border-[var(--line)]">
+      <details class="hidden md:block bg-[var(--surface)] border border-[var(--line)]">
         <summary class="px-4 py-3 text-sm font-semibold cursor-pointer select-none">Alla rader 1–32 (tabell)</summary>
         <div class="overflow-x-auto border-t border-[var(--line)]">
           <table class="w-full text-sm border-collapse min-w-[720px]">
@@ -548,7 +716,7 @@
   </div>
 
   <!-- Toast-notis -->
-  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-4 py-3 text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-lg no-print"></div>
+  <div id="toast" class="fixed left-3 right-3 bottom-24 sm:left-auto sm:right-4 sm:bottom-4 z-[70] hidden px-4 py-3 text-sm font-medium border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] shadow-lg no-print"></div>
 
   <!-- Modal för nytt projekt -->
   <div id="newProjectModal" class="fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4 no-print">
@@ -567,7 +735,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.11 · 2026-12-21';
+    const APP_VERSION = 'v3.12 · 2026-12-22';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1854,11 +2022,211 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       return `${Number(m[3])} ${months[Number(m[2]) - 1]}`;
     }
 
+    // =========================================================================
+    // v3.12: Kvitton – bildvisare (zoom, rotation, expandera), lista som panel, åtgärdsrad
+    // =========================================================================
+    const rcvEl = (id) => document.getElementById(id);
+    const viewer = { rot: 0, zoom: 1, full: false, rowId: null };
+    const viewRot = new Map();            // rotation per rad (bara i den här sessionen)
+    const ZOOM_STEPS = [1, 1.5, 2, 3, 4, 5];
+    let lastRcvIdx = null;
+
+    function applyViewer(keepCenter) {
+      const box = rcvEl('reviewImageBox');
+      const img = rcvEl('reviewImage');
+      const stage = rcvEl('viewerStage');
+      const tools = rcvEl('viewerTools');
+      if (!box || !img || !stage) return;
+      const ok = !!img.getAttribute('src') && img.naturalWidth > 0;
+      stage.classList.toggle('hidden', !ok);
+      tools.classList.toggle('vw-disabled', !ok);
+      rcvEl('vwZoomLabel').textContent = Math.round(viewer.zoom * 100) + '%';
+      if (!ok) { box.classList.remove('pannable'); return; }
+      const cw = box.clientWidth, ch = box.clientHeight;
+      if (!cw || !ch) return;
+      const prevW = stage.offsetWidth, prevH = stage.offsetHeight;
+      const fx = prevW > cw ? (box.scrollLeft + cw / 2) / prevW : 0.5;
+      const fy = prevH > ch ? (box.scrollTop + ch / 2) / prevH : 0.5;
+      const sideways = viewer.rot % 180 !== 0;
+      const vw = sideways ? img.naturalHeight : img.naturalWidth;
+      const vh = sideways ? img.naturalWidth : img.naturalHeight;
+      const pad = 8;
+      const fit = Math.min((cw - 2 * pad) / vw, (ch - 2 * pad) / vh);
+      const s = fit * viewer.zoom;
+      const dw = Math.round(vw * s), dh = Math.round(vh * s);
+      const iw = Math.round(img.naturalWidth * s), ih = Math.round(img.naturalHeight * s);
+      stage.style.width = dw + 'px';
+      stage.style.height = dh + 'px';
+      img.style.width = iw + 'px';
+      img.style.height = ih + 'px';
+      img.style.left = Math.round((dw - iw) / 2) + 'px';
+      img.style.top = Math.round((dh - ih) / 2) + 'px';
+      img.style.transform = 'rotate(' + viewer.rot + 'deg)';
+      box.classList.toggle('pannable', dw > cw + 1 || dh > ch + 1);
+      if (keepCenter) {
+        box.scrollLeft = dw > cw ? fx * dw - cw / 2 : 0;
+        box.scrollTop = dh > ch ? fy * dh - ch / 2 : 0;
+      }
+    }
+
+    function viewerSync(rowId) {
+      if (viewer.rowId !== rowId) {
+        viewer.rowId = rowId;
+        viewer.rot = viewRot.get(rowId) || 0;
+        viewer.zoom = 1;
+        const box = rcvEl('reviewImageBox');
+        box.scrollLeft = 0; box.scrollTop = 0;
+      }
+      applyViewer(false);
+    }
+
+    function viewerRotate(dir) {
+      viewer.rot = (viewer.rot + (dir > 0 ? 90 : 270)) % 360;
+      if (viewer.rowId) viewRot.set(viewer.rowId, viewer.rot);
+      applyViewer(true);
+    }
+    function viewerZoomBy(dir) {
+      let i = 0;
+      if (dir > 0) { i = ZOOM_STEPS.findIndex(z => z > viewer.zoom + 0.01); if (i < 0) i = ZOOM_STEPS.length - 1; }
+      else { for (let k = ZOOM_STEPS.length - 1; k >= 0; k--) { if (ZOOM_STEPS[k] < viewer.zoom - 0.01) { i = k; break; } } }
+      viewer.zoom = ZOOM_STEPS[i];
+      applyViewer(true);
+    }
+    function setViewerFull(on) {
+      viewer.full = !!on;
+      rcvEl('viewerBox').classList.toggle('viewer-full', viewer.full);
+      document.body.classList.toggle('no-scroll', viewer.full || rcvEl('rcvList').classList.contains('open'));
+      const b = rcvEl('vwExpand');
+      b.setAttribute('aria-label', viewer.full ? 'Stäng helskärm' : 'Expandera bilden');
+      requestAnimationFrame(() => applyViewer(true));
+    }
+
+    function openRcvList() {
+      rcvEl('rcvList').classList.add('open');
+      rcvEl('rcvBackdrop').classList.add('open');
+      document.body.classList.add('no-scroll');
+    }
+    function closeRcvList() {
+      rcvEl('rcvList').classList.remove('open');
+      rcvEl('rcvBackdrop').classList.remove('open');
+      if (!viewer.full) document.body.classList.remove('no-scroll');
+    }
+
+    function updateKeyboardState() {
+      const ae = document.activeElement;
+      const typing = !!(ae && ae.closest && ae.closest('#tab-receipts') &&
+        ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]), textarea, select'));
+      document.body.classList.toggle('kb-open', typing && window.innerWidth < 1024);
+    }
+
+    function bindReceiptsUi() {
+      const box = rcvEl('reviewImageBox');
+      const img = rcvEl('reviewImage');
+
+      rcvEl('btnImportFiles').addEventListener('click', () => rcvEl('fileInput').click());
+      rcvEl('btnMoreActions').addEventListener('click', () => {
+        const m = rcvEl('moreActions');
+        const open = m.classList.toggle('more-open');
+        rcvEl('btnMoreActions').setAttribute('aria-expanded', String(open));
+        rcvEl('moreActionsChevron').textContent = open ? '▴' : '▾';
+      });
+
+      rcvEl('btnOpenList').addEventListener('click', openRcvList);
+      rcvEl('btnCloseList').addEventListener('click', closeRcvList);
+      rcvEl('rcvBackdrop').addEventListener('click', closeRcvList);
+
+      rcvEl('btnNextRow').addEventListener('click', () => {
+        const prj = currentProject();
+        for (let i = state.activeRowIndex + 1; i < prj.rows.length; i++) {
+          if (rowHasData(prj.rows[i])) { state.activeRowIndex = i; break; }
+        }
+        render();
+      });
+
+      rcvEl('vwRotL').addEventListener('click', () => viewerRotate(-1));
+      rcvEl('vwRotR').addEventListener('click', () => viewerRotate(1));
+      rcvEl('vwZoomIn').addEventListener('click', () => viewerZoomBy(1));
+      rcvEl('vwZoomOut').addEventListener('click', () => viewerZoomBy(-1));
+      rcvEl('vwFit').addEventListener('click', () => { viewer.zoom = 1; applyViewer(true); });
+      rcvEl('vwExpand').addEventListener('click', () => setViewerFull(!viewer.full));
+      img.addEventListener('load', () => applyViewer(false));
+
+      let suppressClick = false;
+      img.addEventListener('click', () => {
+        if (suppressClick) { suppressClick = false; return; }
+        if (!viewer.full && viewer.zoom === 1) setViewerFull(true);
+      });
+      img.addEventListener('dblclick', () => {
+        if (!viewer.full) return;
+        viewer.zoom = viewer.zoom > 1 ? 1 : 2.5;
+        applyViewer(true);
+      });
+
+      // Nyp för att zooma (två fingrar); ett finger panorerar med vanlig scroll
+      let pinch = null, raf = 0;
+      const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      box.addEventListener('touchstart', (e) => { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: viewer.zoom }; }, { passive: true });
+      box.addEventListener('touchmove', (e) => {
+        if (!pinch || e.touches.length !== 2) return;
+        e.preventDefault();
+        viewer.zoom = Math.max(1, Math.min(5, pinch.z * dist(e.touches) / pinch.d));
+        if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyViewer(true); });
+      }, { passive: false });
+      box.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; }, { passive: true });
+      box.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        viewer.zoom = Math.max(1, Math.min(5, viewer.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+        applyViewer(true);
+      }, { passive: false });
+
+      // Dra med musen när bilden är inzoomad
+      let drag = null;
+      box.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0 || !box.classList.contains('pannable')) return;
+        drag = { x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop, moved: false };
+        box.setPointerCapture(e.pointerId);
+        box.classList.add('panning');
+      });
+      box.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+        box.scrollLeft = drag.l - dx;
+        box.scrollTop = drag.t - dy;
+      });
+      const endDrag = () => { if (!drag) return; suppressClick = drag.moved; drag = null; box.classList.remove('panning'); };
+      box.addEventListener('pointerup', endDrag);
+      box.addEventListener('pointercancel', endDrag);
+
+      if (window.ResizeObserver) new ResizeObserver(() => applyViewer(true)).observe(box);
+      window.addEventListener('resize', () => { if (window.innerWidth >= 1024) closeRcvList(); applyViewer(true); });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (viewer.full) setViewerFull(false);
+        else if (rcvEl('rcvList').classList.contains('open')) closeRcvList();
+      });
+
+      // Mobilt tangentbord: dölj åtgärdsraden medan man skriver och scrolla fältet i sikte
+      document.addEventListener('focusin', (e) => {
+        updateKeyboardState();
+        const t = e.target;
+        if (window.innerWidth < 1024 && t && t.closest && t.closest('#tab-receipts') && t.matches('input, textarea')) {
+          setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 300);
+        }
+      });
+      document.addEventListener('focusout', () => setTimeout(updateKeyboardState, 60));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', updateKeyboardState);
+    }
+
     function renderQueue(prj) {
       const rows = prj.rows.map((r, idx) => ({ r, idx, kind: rowKind(r) })).filter(x => x.kind !== 'empty');
       const counts = { review: 0, manual: 0, done: 0 };
       rows.forEach(x => { counts[x.kind] += 1; });
       const filter = state.queueFilter || 'review';
+      const listCount = document.getElementById('rcvListCount');
+      if (listCount) listCount.textContent = rows.length;
       const pills = [
         ['review', `Att granska ${counts.review}`],
         ['manual', `Fyll i ${counts.manual}`],
@@ -1867,7 +2235,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       ];
       document.getElementById('queueFilters').innerHTML = pills
         .filter(([k]) => k !== 'manual' || counts.manual > 0)
-        .map(([k, label]) => `<button type="button" data-queue-filter="${k}" class="px-2.5 py-1.5 text-xs font-medium border ${filter === k ? 'bg-[var(--accent)] border-[var(--accent)] text-white' : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'}">${label}</button>`)
+        .map(([k, label]) => `<button type="button" data-queue-filter="${k}" class="px-3 lg:px-2.5 min-h-[44px] lg:min-h-0 py-1.5 text-sm lg:text-xs font-medium border ${filter === k ? 'bg-[var(--accent)] border-[var(--accent)] text-white' : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'}">${label}</button>`)
         .join('');
       const shown = rows.filter(x => filter === 'all' || x.kind === filter);
       const list = document.getElementById('fileList');
@@ -1886,7 +2254,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         const tag = kind === 'done' ? ['Klar', 'text-[var(--ok-text)]'] : kind === 'manual' ? ['Fyll i', 'text-[var(--warn-text)]'] : [r.duplicate ? 'Dubblett?' : 'Granska', r.duplicate ? 'text-[var(--err-text)]' : 'text-[var(--accent)]'];
         const amount = (r.gross !== '' && Number(r.gross) !== 0) ? fmtKr(r.gross) : '– kr';
         return `
-          <div data-select-row="${idx}" class="flex items-center gap-3 px-3 py-2.5 border-b border-[var(--line)] cursor-pointer ${active ? 'bg-[var(--surface-2)] border-l-2 border-l-[var(--accent)]' : 'hover:bg-[var(--surface-2)]'}">
+          <div data-select-row="${idx}" class="flex items-center gap-3 px-3 py-3 lg:py-2.5 min-h-[64px] lg:min-h-0 border-b border-[var(--line)] cursor-pointer ${active ? 'bg-[var(--surface-2)] border-l-2 border-l-[var(--accent)]' : 'hover:bg-[var(--surface-2)]'}">
             ${thumb}
             <div class="min-w-0 flex-1">
               <div class="text-sm font-semibold truncate ${kind === 'manual' && !r.vendor ? 'text-[var(--warn-text)]' : ''}">${escHtml(title)}</div>
@@ -1923,25 +2291,46 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
     }
 
     function renderReviewExtras(row) {
+      const prj = currentProject();
       const cached = fileDataCache.get(row.id);
       const img = document.getElementById('reviewImage');
       const empty = document.getElementById('reviewImageEmpty');
       if (cached && cached.mimeType !== 'application/pdf') {
         if (img.getAttribute('src') !== cached.dataUrl) img.src = cached.dataUrl;
-        img.classList.remove('hidden'); empty.classList.add('hidden');
+        empty.classList.add('hidden');
       } else {
-        img.removeAttribute('src'); img.classList.add('hidden'); empty.classList.remove('hidden');
+        img.removeAttribute('src'); empty.classList.remove('hidden');
         empty.textContent = cached ? 'PDF – ingen förhandsvisning' : (row.fileName ? 'Bilden finns inte i den här sessionen' : 'Ingen bild');
       }
-      const chip = document.getElementById('reviewStatusChip');
+      viewerSync(row.id);
+
       const kind = rowKind(row);
       const map = { done: ['Godkänd', 'var(--ok-text)'], manual: ['Fyll i manuellt', 'var(--warn-text)'], review: [row.status || 'Granska', 'var(--accent)'], empty: ['Tom rad', 'var(--muted)'] };
-      chip.textContent = map[kind][0];
-      chip.style.color = map[kind][1];
+      ['reviewStatusChip', 'rcvBarChip'].forEach(id => {
+        const chip = document.getElementById(id);
+        if (!chip) return;
+        chip.textContent = map[kind][0];
+        chip.style.color = map[kind][1];
+      });
+
+      // Åtgärdsrad: föregående / godkänn-spara / nästa
+      const dataIdx = prj.rows.map((r, i) => rowHasData(r) ? i : -1).filter(i => i >= 0);
+      const pos = dataIdx.indexOf(state.activeRowIndex);
       const btn = document.getElementById('btnApproveNext');
-      btn.textContent = kind === 'done' ? 'Nästa →' : 'Godkänn & nästa →';
+      document.getElementById('apShort').textContent = kind === 'done' ? 'Spara ✓' : 'Godkänn ✓';
+      document.getElementById('apLong').textContent = kind === 'done' ? 'Spara ✓' : 'Godkänn & nästa →';
       btn.disabled = kind === 'empty';
       btn.classList.toggle('opacity-50', kind === 'empty');
+      document.getElementById('btnPrevRow').disabled = !dataIdx.some(i => i < state.activeRowIndex);
+      document.getElementById('btnNextRow').disabled = !dataIdx.some(i => i > state.activeRowIndex);
+      document.getElementById('rcvBarLabel').textContent = pos >= 0 ? `Kvitto ${pos + 1} av ${dataIdx.length}` : 'Nytt kvitto';
+      document.getElementById('tab-receipts').classList.toggle('rcv-none', dataIdx.length === 0);
+
+      // Mobil/surfplatta: hoppa till toppen av kvittot när man byter kvitto
+      if (state.activeTab === 'receipts' && lastRcvIdx !== null && lastRcvIdx !== state.activeRowIndex && window.innerWidth < 1024) {
+        requestAnimationFrame(() => document.getElementById('rcvBar').scrollIntoView({ block: 'start' }));
+      }
+      lastRcvIdx = state.activeRowIndex;
     }
 
     function renderStatusExtras(prj, s) {
@@ -2231,7 +2620,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       if (qp) {
         qp.innerHTML = dOpts.slice(0, 6).map(d => {
           const on = (activeRow?.desc || '') === d;
-          return `<button type="button" data-desc-pick="${d.replace(/"/g, '&quot;')}" class="text-xs font-medium px-2.5 py-1.5 border ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]'}">${d}</button>`;
+          return `<button type="button" data-desc-pick="${d.replace(/"/g, '&quot;')}" class="text-sm lg:text-xs font-medium px-3 lg:px-2.5 min-h-[44px] lg:min-h-0 py-1.5 border ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--line)] bg-[var(--surface-2)] text-[var(--text)] hover:border-[var(--accent)]'}">${d}</button>`;
         }).join('');
       }
       const regCount = document.getElementById('vendorRegistryCount');
@@ -2543,6 +2932,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         const selRow = e.target.closest('[data-select-row]');
         if (selRow) {
           state.activeRowIndex = Number(selRow.dataset.selectRow);
+          closeRcvList();
           render();
         }
       });
@@ -2592,17 +2982,22 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         const prj = currentProject();
         const row = prj.rows[state.activeRowIndex];
         if (!row || !rowHasData(row)) return;
+        const wasDone = !!row.approved;
         if (!row.approved) {
           row.approved = true;
           row.status = 'Klar';
           if (row.desc) rememberDesc(row.vendor, row.desc);
           if (row.vendor) registerVendor(row.vendor);
         }
-        const next = nextRowToReview(prj, state.activeRowIndex);
-        if (next >= 0) {
-          state.activeRowIndex = next;
+        if (wasDone) {
+          showToast('Sparat ✓');
         } else {
-          showToast('Alla kvitton är granskade.');
+          const next = nextRowToReview(prj, state.activeRowIndex);
+          if (next >= 0) {
+            state.activeRowIndex = next;
+          } else {
+            showToast('Alla kvitton är granskade.');
+          }
         }
         saveState(); render();
       });
@@ -2620,10 +3015,6 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
         if (next >= 0) { state.activeRowIndex = next; state.queueFilter = rowKind(prj.rows[next]) === 'manual' ? 'manual' : 'review'; }
         saveState(); render();
         window.scrollTo({ top: 0 });
-      });
-      document.getElementById('reviewImage').addEventListener('click', (e) => {
-        const w = window.open();
-        if (w) { w.document.title = 'Kvitto'; const im = w.document.createElement('img'); im.src = e.target.src; im.style.maxWidth = '100%'; w.document.body.appendChild(im); }
       });
 
       const bindMeta = (id, key, isNum = false) => {
@@ -2790,6 +3181,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       localStorage.setItem('palmer_vendor_defaults_v', '3.1');
     } catch (e) {}
     bindEvents();
+    bindReceiptsUi();
     render();
     detectSharedOcr();
   </script>
