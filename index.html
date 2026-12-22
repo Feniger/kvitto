@@ -331,6 +331,7 @@
           <div class="bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col gap-2.5">
             <h2 class="text-base font-semibold">Skicka redovisningen</h2>
             <button type="button" id="btnShareMail" class="px-4 py-3.5 text-base sm:text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white">Skicka med mejl</button>
+            <button type="button" id="btnShareMailto" class="px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)]">Mejl med ämne (bifoga PDF själv)</button>
             <div id="shareHint" class="text-[11px] text-[var(--muted)]"></div>
             <details id="moreExport" class="mt-1">
               <summary class="more-summary flex items-center justify-between px-4 py-2.5 text-sm font-medium border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface)] cursor-pointer select-none"><span>Fler sätt: PDF, CSV, skriv ut</span><span class="more-chevron text-[var(--muted)] text-xs">▾</span></summary>
@@ -748,7 +749,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.15 · 2026-12-22';
+    const APP_VERSION = 'v3.18 · 2026-12-22';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1876,33 +1877,46 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       const s = stats(prj);
       const bal = s.balance > 0 ? `Att betala tillbaka: ${fmtKr(s.balance)}`
         : s.balance < 0 ? `Att få tillbaka: ${fmtKr(Math.abs(s.balance))}` : 'Saldo: 0 kr';
+      const head = `Här kommer kvittoredovisningen för ${prj.project || 'projektet'}${prj.period ? ` (${prj.period})` : ''}.`;
       const lines = [
-        `Kvittoredovisning – ${prj.project || 'Projekt'}`,
-        prj.period ? `Period: ${prj.period}` : '',
-        `${s.count} kvitton, ${fmtKr(s.gross)} inkl. moms`,
+        'Hej,',
+        '',
+        head,
+        '',
+        `${s.count} kvitton`,
+        `Totalt inkl. moms: ${fmtKr(s.gross)}`,
+        `Moms: ${fmtKr(s.vat)}`,
+        `Totalt exkl. moms: ${fmtKr(s.net)}`,
         `Handkassa: ${fmtKr(s.petty)}`,
         bal,
-        prj.name ? `Från: ${prj.name}` : ''
+        '',
+        'PDF bifogad.'
       ];
-      return lines.filter(Boolean).join('\n');
+      return lines.join('\n');
+    }
+    function reportSubject(prj) {
+      return `Kvittoredovisning – ${prj.project || 'Projekt'}${prj.period ? ` (${prj.period})` : ''}`;
     }
 
-    async function shareReport(kind) {
+    // mode 'share' (standard): delningsrutan med PDF bifogad. mode 'mailto': mejl med ämne och text ifyllt, PDF laddas ner och bifogas själv.
+    async function shareReport(mode) {
       const prj = currentProject();
       if (!prj) return;
       const text = reportSummaryText(prj);
-      const subject = `Kvittoredovisning – ${prj.project || 'Projekt'}`;
-      // Mejl: på mobil delas PDF-filen direkt, på dator laddas den ner och mejlet öppnas
+      const subject = reportSubject(prj);
       const { doc, fileName } = buildPdfDoc(prj);
-      try {
-        const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: subject, text });
-          return;
+      if (mode !== 'mailto') {
+        try {
+          const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            // ingen title: delningsrutan i macOS/iOS lägger den annars som en extra rad i texten
+            await navigator.share({ files: [file], text: `${subject}\n\n${text}` });
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+          console.warn('Delning misslyckades, använder mejllänk:', e);
         }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-        console.warn('Delning misslyckades, använder mejllänk:', e);
       }
       doc.save(fileName);
       const to = (prj.shareEmail || '').trim();
@@ -2774,7 +2788,8 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       });
       document.getElementById('btnExportPdfStatus').addEventListener('click', exportPdf);
       document.getElementById('btnLogPdf').addEventListener('click', exportPdf);
-      document.getElementById('btnShareMail').addEventListener('click', () => shareReport('mail'));
+      document.getElementById('btnShareMail').addEventListener('click', () => shareReport('share'));
+      document.getElementById('btnShareMailto').addEventListener('click', () => shareReport('mailto'));
       const moreEx = document.getElementById('moreExport');
       if (moreEx && window.matchMedia('(min-width: 1024px)').matches) moreEx.open = true;
 
