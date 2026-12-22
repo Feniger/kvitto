@@ -1,5 +1,5 @@
 {
-  // PALMÉR Kvitto – Cloudflare Worker: serverar index.html + delad avläsning (/api/ocr).
+  // Kattens kvittoredovisning – Cloudflare Worker: serverar index.html + delad avläsning (/api/ocr).
   // Hemligheten OPENAI_API_KEY sätts bara i Cloudflare-panelen (Secret), aldrig här. ACCESS_* är inga hemligheter.
   "name": "palmer-kvitto",
   "main": "worker.js",

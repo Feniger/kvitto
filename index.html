@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
-  <title>PALMÉR – Kvittoredovisning</title>
+  <title>Kattens kvittoredovisning</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -749,7 +749,7 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.18 · 2026-12-22';
+    const APP_VERSION = 'v3.21 · 2026-12-22';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
@@ -1336,6 +1336,8 @@
         throw new Error('OpenAI Vision stöder bara bildfiler (JPG/PNG/WEBP/HEIC), inte PDF.');
       }
 
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const dateHint = `Dagens datum är ${todayIso}. Kvittot är nästan alltid från de senaste månaderna, så läs årtalet noga (siffrorna 2, 6 och 8 förväxlas lätt). Kvitto-ID och streckkod börjar ofta med ÅÅÅÅMMDD, använd dem för att kontrollera datumet.`;
       const prompt = isRetry
         ? `Analysera detta svenska kvitto mycket noggrant. Läs logotyp, varurader, totalbelopp, moms, datum och kvittonummer från själva bilden.
 Vanliga butiker som referens: ${knownVendorsList.join(', ')}.
@@ -1345,7 +1347,7 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
 - gross: totalt belopp inkl. moms som heltal/decimaltal (negativt om ren retur/återbetalning)
 - vat: momsbelopp som tal (om inte utskrivet, räkna gross * 0.2)
 - currency: valutakod (standard "SEK")
-- date: inköpsdatum i format YYYY-MM-DD (tom sträng om oläsligt)
+- date: inköpsdatum i format YYYY-MM-DD (tom sträng om oläsligt). ${dateHint}
 - receiptId: kvittonummer (tom sträng om oläsligt)`
         : `Läs av ALL text på detta kvittofoto och returnera ett JSON-objekt med exakt dessa nycklar:
 - vendor: exakt butik eller leverantör som står på kvittot (vanliga: ${knownVendorsList.join(', ')})
@@ -1353,7 +1355,7 @@ Returnera ett JSON-objekt med exakt dessa nycklar:
 - gross: totalt belopp inkl. moms som tal (negativt om det är en retur/återbetalning)
 - vat: momsbelopp som tal (om inte synligt, räkna ut 25% moms: gross * 0.2)
 - currency: valutakod (t.ex. "SEK")
-- date: datum i format YYYY-MM-DD
+- date: datum i format YYYY-MM-DD. ${dateHint}
 - receiptId: kvittonummer om synligt, annars tom sträng`;
 
       // v3.6: Tidsgränsen växer med bildens storlek (originalfoton via Tor/mobilnät kan ta över 30 s)
@@ -1681,6 +1683,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
           date: parsed.date || '',
           receiptId: (parsed.receiptId || '').trim()
         };
+        cand.date = suggestYear(cand.date, cand.receiptId) || cand.date;
 
         if (isDuplicateRow(prj, rowIndex, cand)) {
           row.duplicate = true;
@@ -1968,7 +1971,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `palmer_kvitto_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `kattens_kvittoredovisning_backup_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup sparad!');
@@ -2331,6 +2334,33 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       return isNaN(d.getTime()) ? null : d;
     }
+    // v3.19: AI läser ibland fel år (t.ex. 2022 i stället för 2026). Föreslå rättat datum:
+    // A) kvitto-ID som börjar på ÅÅÅÅMMDD med samma månad/dag, B) året är gammalt men ett år som skiljer sig med en siffra är rimligt.
+    function suggestYear(dateStr, receiptId) {
+      const d = parseIsoDay(dateStr);
+      if (!d) return '';
+      const pad = n => String(n).padStart(2, '0');
+      const mm = pad(d.getMonth() + 1), dd = pad(d.getDate());
+      const idm = /^(20\d{2})(\d{2})(\d{2})/.exec(String(receiptId || '').trim());
+      if (idm && idm[2] === mm && idm[3] === dd && Number(idm[1]) !== d.getFullYear() && parseIsoDay(`${idm[1]}-${mm}-${dd}`)) return `${idm[1]}-${mm}-${dd}`;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const DAY = 86400000;
+      if (today - d > 300 * DAY || d - today > DAY) {
+        const ocrY = String(d.getFullYear());
+        for (const y of [today.getFullYear(), today.getFullYear() - 1]) {
+          const c = parseIsoDay(`${y}-${mm}-${dd}`);
+          if (!c || c - today > DAY) continue;
+          const ys = String(y);
+          let diff = 0; for (let i = 0; i < 4; i++) if (ys[i] !== ocrY[i]) diff++;
+          if (diff === 1) return `${y}-${mm}-${dd}`;
+        }
+      }
+      return '';
+    }
+    function fixableYearRows(prj) {
+      return prj.rows.map((r, i) => ({ r, i, fix: rowHasData(r) ? suggestYear(r.date, r.receiptId) : '' })).filter(x => x.fix);
+    }
+
     function dateWarning(prj, row) {
       const d = parseIsoDay(row.date);
       if (!d) return '';
@@ -2614,6 +2644,14 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
       if (dw) warnParts.push('⚠ ' + dw);
       if (rowHasData(row) && !row.desc) warnParts.push('Beskrivning saknas');
       warnEl.innerHTML = warnParts.map(t => `<div>${escHtml(t)}</div>`).join('');
+      const myFix = suggestYear(row.date, row.receiptId);
+      const allFix = fixableYearRows(prj);
+      if (myFix || allFix.length > 1) {
+        const btns = [];
+        if (myFix) btns.push(`<button type="button" data-fix-year="one" class="px-3 min-h-[40px] border border-[var(--accent)] text-[var(--accent)] text-xs font-semibold">Rätta till ${escHtml(myFix)}</button>`);
+        if (allFix.length > 1) btns.push(`<button type="button" data-fix-year="all" class="px-3 min-h-[40px] border border-[var(--accent)] text-[var(--accent)] text-xs font-semibold">Rätta året på alla (${allFix.length})</button>`);
+        warnEl.innerHTML += `<div class="flex flex-wrap gap-2 mt-2">${btns.join('')}</div>`;
+      }
 
       renderReviewExtras(row);
 
@@ -2990,6 +3028,15 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
           const fv = document.getElementById('fVendor');
           fv.scrollIntoView({ behavior: 'smooth', block: 'center' });
           setTimeout(() => fv.focus(), 150);
+          return;
+        }
+        const fixBtn = e.target.closest && e.target.closest('[data-fix-year]');
+        if (fixBtn) {
+          const prj = currentProject();
+          const list = fixBtn.dataset.fixYear === 'all' ? fixableYearRows(prj) : fixableYearRows(prj).filter(x => x.i === state.activeRowIndex);
+          list.forEach(x => { x.r.date = x.fix; });
+          saveState(); render();
+          showToast(list.length === 1 ? 'Datumet rättat.' : `Året rättat på ${list.length} kvitton.`);
           return;
         }
         const selRow = e.target.closest('[data-select-row]') || (e.target.id === 'fileList' ? hitClosest(e, '[data-select-row]') : null);

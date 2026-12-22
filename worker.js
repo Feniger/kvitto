@@ -1,4 +1,4 @@
-// PALMÉR Kvitto – Cloudflare Worker
+// Kattens kvittoredovisning – Cloudflare Worker
 // Serverar appen (index.html) och en delad kvittoavläsning på /api/ocr.
 // OpenAI-nyckeln finns bara här som hemlighet (OPENAI_API_KEY) och når aldrig webbläsaren.
 //
