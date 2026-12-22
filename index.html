@@ -196,6 +196,8 @@
     }
     .viewer-empty.hidden { display: none; }
     #moreActions.more-open { display: grid; }
+    #projectSelect { border: 0 !important; background: transparent !important; box-shadow: none !important; padding-left: 0 !important; min-height: 44px; }
+    #saveIndicator { border-radius: 50% !important; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -205,27 +207,17 @@
 
     <!-- Övre sidhuvud -->
     <header class="bg-[var(--surface)] border border-[var(--line)] mb-4">
-      <div class="px-3 sm:px-6 py-2 sm:py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
-        <div class="order-2 w-full sm:w-auto sm:ml-auto flex items-center gap-3 min-w-0">
-          <!-- Tydlig projektväljare / dropdown-knapp -->
-          <div class="relative flex items-center w-full sm:w-auto border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors">
-            <span class="pl-3 pr-2 py-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)] border-r border-[var(--line)] select-none">
-              <span class="sm:hidden">Projekt</span><span class="hidden sm:inline">Byt projekt</span>
-            </span>
-            <div class="relative flex items-center flex-1 min-w-0">
-              <select id="projectSelect" title="Byt projekt"
-                class="appearance-none bg-transparent border-none text-base sm:text-lg font-bold tracking-tight text-[var(--text)] pl-3 pr-9 py-2.5 sm:py-1.5 cursor-pointer focus:outline-none min-w-0 sm:min-w-[140px] w-full">
-              </select>
-              <svg class="pointer-events-none absolute right-2.5 w-4 h-4 text-[var(--muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="square" stroke-linejoin="miter" d="M6 9l6 6 6-6" />
-              </svg>
-            </div>
-          </div>
+      <div class="px-3 sm:px-6 py-2 sm:py-3 flex items-center justify-end gap-3 border-b border-[var(--line)]">
+        <!-- Projektväljare: kompakt chip (mapp + namn + väljare) och en liten prick för sparat -->
+        <div class="relative flex items-center gap-2.5 w-full sm:w-auto sm:min-w-[260px] border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--accent)] transition-colors px-3">
+          <svg class="pointer-events-none flex-shrink-0 w-[18px] h-[18px] text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>
+          <select id="projectSelect" title="Byt projekt" aria-label="Projekt"
+            class="appearance-none bg-transparent border-none text-base font-semibold tracking-tight text-[var(--text)] py-2.5 pr-7 cursor-pointer focus:outline-none min-w-0 flex-1 w-full">
+          </select>
+          <svg class="pointer-events-none absolute right-3 w-4 h-4 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>
         </div>
-
-        <div class="order-1 flex items-center gap-2 sm:gap-3">
-          <span id="saveIndicator" class="text-xs text-[var(--muted)] hidden sm:inline"></span>
-        </div>
+        <span id="saveIndicator" role="img" aria-label="Sparas automatiskt" title="Sparas automatiskt"
+          class="flex-shrink-0 w-2.5 h-2.5 rounded-full bg-[var(--ok-text,#34d399)]"></span>
       </div>
 
       <!-- Navigationsflikar -->
@@ -442,7 +434,7 @@
           <div class="hidden lg:flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-[var(--line)]">
             <div class="flex items-baseline gap-3 min-w-0">
               <h2 class="text-base font-semibold whitespace-nowrap">Granska kvitto</h2>
-              <span id="reviewRowLabel" class="text-xs text-[var(--muted)] tabular-nums">Rad 1 / 32</span>
+              <span id="reviewRowLabel" class="text-xs text-[var(--muted)] tabular-nums">Rad 1</span>
             </div>
             <span id="reviewStatusChip" class="text-[11px] font-semibold px-2 py-1 bg-[var(--surface-2)] text-[var(--muted)]"></span>
           </div>
@@ -532,7 +524,7 @@
       </div>
 
       <details class="hidden md:block bg-[var(--surface)] border border-[var(--line)]">
-        <summary class="px-4 py-3 text-sm font-semibold cursor-pointer select-none">Alla rader 1–32 (tabell)</summary>
+        <summary id="tableSummary" class="px-4 py-3 text-sm font-semibold cursor-pointer select-none">Alla rader (6 visas, fylls på automatiskt)</summary>
         <div class="overflow-x-auto border-t border-[var(--line)]">
           <table class="w-full text-sm border-collapse min-w-[720px]">
             <thead>
@@ -735,12 +727,13 @@
     // =========================================================================
     // KONSTANTER & STATE
     // =========================================================================
-    const APP_VERSION = 'v3.12 · 2026-12-22';
+    const APP_VERSION = 'v3.14 · 2026-12-22';
     const STORAGE_KEY = 'palmer_receipt_app_v3';
     const THEME_KEY = 'palmer_theme_v1';
     const API_KEY_STORAGE = 'palmer_gemini_api_key';
     const VENDOR_REGISTRY_KEY = 'palmer_vendor_registry_v1';
     const TOTAL_ROWS = 32;
+    const MIN_VISIBLE_ROWS = 6;
 
     const KNOWN_VENDORS = [
       'H&M', 'COS', 'Zara', 'Arket', 'Weekday', 'Monki', '& Other Stories',
@@ -1163,7 +1156,7 @@
         const hh = String(t.getHours()).padStart(2, '0');
         const mm = String(t.getMinutes()).padStart(2, '0');
         const ind = document.getElementById('saveIndicator');
-        if (ind) ind.textContent = `Sparad ${hh}:${mm}`;
+        if (ind) { ind.title = `Sparad ${hh}:${mm}`; ind.setAttribute('aria-label', `Sparad ${hh}:${mm}`); }
       } catch (e) {
         console.error('Kunde inte spara:', e);
       }
@@ -2529,7 +2522,7 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
 
       // Granskning
       const row = prj.rows[state.activeRowIndex] || prj.rows[0];
-      document.getElementById('reviewRowLabel').textContent = `Rad ${row.num} / ${TOTAL_ROWS}`;
+      document.getElementById('reviewRowLabel').textContent = `Rad ${row.num}`;
       const revErr = document.getElementById('reviewError');
       if (revErr) { revErr.textContent = row.aiError || ''; revErr.classList.toggle('hidden', !row.aiError); }
       document.getElementById('reviewFileName').textContent = row.fileName || (row.vendor ? `${row.vendor}` : 'Ingen fil vald');
@@ -2563,7 +2556,13 @@ Läs av ALL text på kvittot och returnera ENDAST ett rent JSON-objekt med nyckl
 
       // Tabell 1–32
       const tbody = document.getElementById('receiptsTableBody');
-      tbody.innerHTML = prj.rows.map((r, idx) => {
+      // Börjar med 6 rader och växer automatiskt: senaste använda raden + 1 ledig (max 32)
+      let lastUsed = -1;
+      prj.rows.forEach((r, i) => { if (rowHasData(r)) lastUsed = i; });
+      const visibleRows = Math.min(prj.rows.length, Math.max(MIN_VISIBLE_ROWS, lastUsed + 2, state.activeRowIndex + 1));
+      const tblTitle = document.getElementById('tableSummary');
+      if (tblTitle) tblTitle.textContent = `Alla rader (${visibleRows} visas, fylls på automatiskt)`;
+      tbody.innerHTML = prj.rows.slice(0, visibleRows).map((r, idx) => {
         const has = rowHasData(r);
         const isSel = idx === state.activeRowIndex;
         const rNet = (Number(r.gross) || 0) - (Number(r.vat) || 0);
