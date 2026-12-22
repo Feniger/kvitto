@@ -1,6 +1,6 @@
 {
   // PALMÉR Kvitto – Cloudflare Worker: serverar index.html + delad avläsning (/api/ocr).
-  // Hemligheter (OPENAI_API_KEY) och ACCESS_* sätts i Cloudflare-panelen, aldrig här.
+  // Hemligheten OPENAI_API_KEY sätts bara i Cloudflare-panelen (Secret), aldrig här. ACCESS_* är inga hemligheter.
   "name": "palmer-kvitto",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
@@ -10,6 +10,11 @@
     "not_found_handling": "none"
   },
   "workers_dev": true,
+  "keep_vars": true,
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "royal-star-1954.cloudflareaccess.com",
+    "ACCESS_AUD": "84db0027078931ece0fe7caa741d32ad0843c4ee7fd473d7b3540f34abf22d0a"
+  },
   "preview_urls": false,
   "observability": { "enabled": true }
 }
